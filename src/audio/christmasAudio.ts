@@ -1,10 +1,15 @@
 /**
- * Polyphonic Web Audio API synthesizer playing a warm, recognizable,
- * festive vinyl arrangement of "All I Want for Christmas Is You" (in G major).
- * Includes sparkling celesta intro, upbeat swing piano chords, walking bass,
- * expressive lead melody, sleigh bells, brush swing percussion, vinyl crackle,
- * and real-time AnalyserNode telemetry for 3D lights & speaker animations.
+ * Hybrid Christmas Audio Engine:
+ * - Default ('vocal'): Official vocal version of "All I Want for Christmas Is You"
+ *   via YouTube IFrame API (preloaded on init, cascading verified official IDs),
+ *   paired with subtle Web Audio needle-drop SFX, optional vinyl crackle warmth,
+ *   beat-synced 3D telemetry, and real-time lyric line display.
+ * - Instrumental ('piano'): Warm Acoustic Grand Piano + Sparkling Music-Box Celesta
+ *   + Upright Bass + Sleigh Bells (no harsh synth/flute lead).
+ * - Custom ('custom'): User-uploaded MP3/WAV file routed through Web Audio Analyser.
  */
+
+export type MusicMode = 'vocal' | 'piano' | 'custom';
 
 export interface AudioMetrics {
   energy: number;
@@ -12,14 +17,48 @@ export interface AudioMetrics {
   bars: number[];
 }
 
+interface YTPlayer {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  unMute: () => void;
+  setVolume: (vol: number) => void;
+  getCurrentTime: () => number;
+  getPlayerState: () => number;
+  loadVideoById: (id: string) => void;
+  destroy: () => void;
+}
+
+declare global {
+  interface Window {
+    YT?: {
+      Player: new (
+        el: string | HTMLElement,
+        opts: {
+          width?: number;
+          height?: number;
+          videoId: string;
+          playerVars?: Record<string, string | number>;
+          events?: {
+            onReady?: () => void;
+            onStateChange?: (e: { data: number }) => void;
+            onError?: (e: { data: number }) => void;
+          };
+        }
+      ) => YTPlayer;
+      PlayerState?: {
+        ENDED: number;
+        PLAYING: number;
+        PAUSED: number;
+      };
+    };
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
 interface NoteEvent {
-  /** Start time in beats from start of loop */
   beat: number;
-  /** Duration in beats */
   dur: number;
-  /** MIDI note number */
   midi: number;
-  /** Velocity 0..1 */
   vel?: number;
 }
 
@@ -31,7 +70,6 @@ interface ChordEvent {
   vel?: number;
 }
 
-// MIDI helper
 function midiToFreq(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
@@ -42,54 +80,33 @@ const B3 = 59, C4 = 60, D4 = 62, Ds4 = 63, E4 = 64, Fs4 = 66, G4 = 67;
 const Gs4 = 68, A4 = 69, B4 = 71, C5 = 72, D5 = 74, Ds5 = 75, E5 = 76;
 const Fs5 = 78, G5 = 79, A5 = 81, B5 = 83;
 
-/**
- * Song arrangement (in beats, 4 beats = 1 bar):
- * Bars 1..4  (beats 0..16):   Sparkling Celesta / Bell Intro (arpeggiated Gmaj7 - G6 - Cm6/G - G)
- * Bars 5..12 (beats 16..48):  Verse 1 ("I don't want a lot for Christmas...")
- * Bars 13..20(beats 48..80):  Pre-Chorus ("I just want you for my own...")
- * Bars 21..28(beats 80..112): Chorus ("Make my wish come true... All I want for Christmas is you!")
- * Total loop: 112 beats (~45 seconds at 148 BPM swing, with gentle 108 BPM intro feel via stretched beats).
- */
 const TOTAL_BEATS = 112;
 
 const CHORDS: ChordEvent[] = [
-  // Intro (beats 0..16)
   { beat: 0, dur: 4, midis: [G3, B3, D4, Fs4], bassMidi: G2, vel: 0.7 },
   { beat: 4, dur: 4, midis: [G3, B3, D4, E4], bassMidi: G2, vel: 0.7 },
   { beat: 8, dur: 4, midis: [G3, C4, Ds4, E4], bassMidi: G2, vel: 0.75 },
   { beat: 12, dur: 4, midis: [G3, B3, D4, G4], bassMidi: D3, vel: 0.8 },
-
-  // Verse 1A: G -> G/B -> C -> Cm6 (beats 16..32)
   { beat: 16, dur: 4, midis: [G3, B3, D4, G4], bassMidi: G2 },
   { beat: 20, dur: 4, midis: [B3, D4, G4, B4], bassMidi: B2 },
   { beat: 24, dur: 4, midis: [C4, E4, G4, C5], bassMidi: C3 },
   { beat: 28, dur: 4, midis: [C4, Ds4, G4, A4], bassMidi: C3 },
-
-  // Verse 1B: G/D -> E7 -> Am7 -> D7 (beats 32..48)
   { beat: 32, dur: 4, midis: [D4, G4, B4], bassMidi: D3 },
   { beat: 36, dur: 4, midis: [D4, Gs4, B4, E5], bassMidi: E3 },
   { beat: 40, dur: 4, midis: [C4, E4, G4, A4], bassMidi: A2 },
   { beat: 44, dur: 4, midis: [C4, Fs4, A4, D5], bassMidi: D3 },
-
-  // Pre-Chorus: B7 -> Em -> Cm6 -> G/D - D7 (beats 48..64)
   { beat: 48, dur: 4, midis: [B3, Ds4, Fs4, A4], bassMidi: B2 },
   { beat: 52, dur: 4, midis: [B3, E4, G4, B4], bassMidi: E3 },
   { beat: 56, dur: 4, midis: [C4, Ds4, G4, A4], bassMidi: C3 },
   { beat: 60, dur: 4, midis: [B3, D4, G4], bassMidi: D3 },
-
-  // Bridge/Build: B7 -> Em -> Am7 -> D7 (beats 64..80)
   { beat: 64, dur: 4, midis: [B3, Ds4, Fs4, A4], bassMidi: B2 },
   { beat: 68, dur: 4, midis: [B3, E4, G4, B4], bassMidi: E3 },
   { beat: 72, dur: 4, midis: [C4, E4, G4, A4], bassMidi: A2 },
   { beat: 76, dur: 4, midis: [C4, Fs4, A4, D5], bassMidi: D3 },
-
-  // Chorus: G -> G/B -> C -> Cm6 ("Make my wish come true...") (beats 80..96)
   { beat: 80, dur: 4, midis: [G3, B3, D4, G4], bassMidi: G2, vel: 1.0 },
   { beat: 84, dur: 4, midis: [B3, D4, G4, B4], bassMidi: B2, vel: 1.0 },
   { beat: 88, dur: 4, midis: [C4, E4, G4, C5], bassMidi: C3, vel: 1.0 },
   { beat: 92, dur: 4, midis: [C4, Ds4, G4, A4], bassMidi: C3, vel: 1.0 },
-
-  // Chorus Tag: G/D -> E7 -> Am7 - D7 -> G ("All I want for Christmas is you!") (beats 96..112)
   { beat: 96, dur: 4, midis: [D4, G4, B4], bassMidi: D3, vel: 1.0 },
   { beat: 100, dur: 4, midis: [D4, Gs4, B4, E5], bassMidi: E3, vel: 1.0 },
   { beat: 104, dur: 2, midis: [C4, E4, G4, A4], bassMidi: A2, vel: 0.95 },
@@ -97,7 +114,6 @@ const CHORDS: ChordEvent[] = [
   { beat: 108, dur: 4, midis: [B3, D4, G4, B4], bassMidi: G2, vel: 0.95 },
 ];
 
-// Celesta sparkling intro bell arpeggios
 const INTRO_BELLS: NoteEvent[] = [
   { beat: 0.0, dur: 1.2, midi: G4, vel: 0.7 },
   { beat: 0.5, dur: 1.2, midi: B4, vel: 0.75 },
@@ -105,21 +121,18 @@ const INTRO_BELLS: NoteEvent[] = [
   { beat: 1.5, dur: 1.5, midi: Fs5, vel: 0.85 },
   { beat: 2.25, dur: 1.2, midi: G5, vel: 0.9 },
   { beat: 3.0, dur: 1.4, midi: D5, vel: 0.75 },
-
   { beat: 4.0, dur: 1.2, midi: G4, vel: 0.7 },
   { beat: 4.5, dur: 1.2, midi: B4, vel: 0.75 },
   { beat: 5.0, dur: 1.2, midi: D5, vel: 0.8 },
   { beat: 5.5, dur: 1.5, midi: E5, vel: 0.85 },
   { beat: 6.25, dur: 1.2, midi: G5, vel: 0.85 },
   { beat: 7.0, dur: 1.4, midi: E5, vel: 0.75 },
-
   { beat: 8.0, dur: 1.2, midi: G4, vel: 0.7 },
   { beat: 8.5, dur: 1.2, midi: C5, vel: 0.75 },
   { beat: 9.0, dur: 1.2, midi: Ds5, vel: 0.82 },
   { beat: 9.5, dur: 1.5, midi: E5, vel: 0.85 },
   { beat: 10.25, dur: 1.4, midi: G5, vel: 0.9 },
   { beat: 11.0, dur: 1.4, midi: Ds5, vel: 0.78 },
-
   { beat: 12.0, dur: 1.2, midi: D5, vel: 0.8 },
   { beat: 12.5, dur: 1.2, midi: B4, vel: 0.75 },
   { beat: 13.0, dur: 1.2, midi: G4, vel: 0.75 },
@@ -127,9 +140,7 @@ const INTRO_BELLS: NoteEvent[] = [
   { beat: 14.5, dur: 1.5, midi: G5, vel: 0.92 },
 ];
 
-// Expressive main vocal-style melody
 const MELODY: NoteEvent[] = [
-  // "I don't want a lot for Christmas..." (beats 16..24)
   { beat: 16.0, dur: 0.65, midi: G4, vel: 0.82 },
   { beat: 16.66, dur: 0.65, midi: B4, vel: 0.85 },
   { beat: 17.33, dur: 0.8, midi: D5, vel: 0.9 },
@@ -139,7 +150,6 @@ const MELODY: NoteEvent[] = [
   { beat: 20.15, dur: 0.9, midi: E5, vel: 0.9 },
   { beat: 21.15, dur: 1.4, midi: D5, vel: 0.86 },
 
-  // "There is just one thing I need..." (beats 24..32)
   { beat: 24.0, dur: 0.65, midi: C5, vel: 0.85 },
   { beat: 24.66, dur: 0.65, midi: D5, vel: 0.88 },
   { beat: 25.33, dur: 0.75, midi: E5, vel: 0.92 },
@@ -149,7 +159,6 @@ const MELODY: NoteEvent[] = [
   { beat: 28.25, dur: 1.0, midi: Ds5, vel: 0.9 },
   { beat: 29.4, dur: 1.5, midi: C5, vel: 0.84 },
 
-  // "I don't care about the presents..." (beats 32..40)
   { beat: 32.0, dur: 0.65, midi: B4, vel: 0.84 },
   { beat: 32.66, dur: 0.65, midi: C5, vel: 0.86 },
   { beat: 33.33, dur: 0.7, midi: D5, vel: 0.9 },
@@ -159,7 +168,6 @@ const MELODY: NoteEvent[] = [
   { beat: 36.4, dur: 0.85, midi: B4, vel: 0.88 },
   { beat: 37.35, dur: 1.4, midi: Gs4, vel: 0.85 },
 
-  // "Underneath the Christmas tree..." (beats 40..48)
   { beat: 40.0, dur: 0.65, midi: A4, vel: 0.84 },
   { beat: 40.66, dur: 0.65, midi: B4, vel: 0.86 },
   { beat: 41.33, dur: 0.75, midi: C5, vel: 0.9 },
@@ -168,7 +176,6 @@ const MELODY: NoteEvent[] = [
   { beat: 43.7, dur: 0.75, midi: C5, vel: 0.86 },
   { beat: 44.5, dur: 1.8, midi: A4, vel: 0.88 },
 
-  // "I just want you for my own..." (beats 48..56)
   { beat: 48.0, dur: 0.65, midi: B4, vel: 0.86 },
   { beat: 48.66, dur: 0.65, midi: Ds5, vel: 0.9 },
   { beat: 49.33, dur: 0.8, midi: Fs5, vel: 0.94 },
@@ -177,7 +184,6 @@ const MELODY: NoteEvent[] = [
   { beat: 52.0, dur: 0.85, midi: E5, vel: 0.9 },
   { beat: 53.0, dur: 1.5, midi: B4, vel: 0.86 },
 
-  // "More than you could ever know..." (beats 56..64)
   { beat: 56.0, dur: 0.65, midi: C5, vel: 0.86 },
   { beat: 56.66, dur: 0.65, midi: Ds5, vel: 0.9 },
   { beat: 57.33, dur: 0.75, midi: G5, vel: 0.94 },
@@ -186,7 +192,6 @@ const MELODY: NoteEvent[] = [
   { beat: 59.7, dur: 0.75, midi: Fs5, vel: 0.9 },
   { beat: 60.5, dur: 1.8, midi: D5, vel: 0.88 },
 
-  // "Make my wish come true..." (beats 64..80)
   { beat: 64.0, dur: 0.7, midi: Ds5, vel: 0.88 },
   { beat: 64.75, dur: 0.7, midi: Fs5, vel: 0.92 },
   { beat: 65.5, dur: 0.8, midi: A5, vel: 0.95 },
@@ -202,7 +207,6 @@ const MELODY: NoteEvent[] = [
   { beat: 76.8, dur: 0.75, midi: E5, vel: 0.92 },
   { beat: 77.6, dur: 1.2, midi: Fs5, vel: 0.94 },
 
-  // CHORUS CLIMAX: "Baby all I want for Christmas... is... you!" (beats 80..112)
   { beat: 80.0, dur: 0.7, midi: G5, vel: 0.96 },
   { beat: 80.75, dur: 0.7, midi: G5, vel: 0.94 },
   { beat: 81.5, dur: 0.7, midi: Fs5, vel: 0.92 },
@@ -218,13 +222,12 @@ const MELODY: NoteEvent[] = [
   { beat: 92.0, dur: 0.85, midi: Ds5, vel: 0.94 },
   { beat: 93.0, dur: 1.4, midi: E5, vel: 0.92 },
 
-  // "All I want for Christmas... is... YOU!"
   { beat: 96.0, dur: 0.65, midi: D5, vel: 0.92 },
   { beat: 96.66, dur: 0.65, midi: E5, vel: 0.95 },
   { beat: 97.33, dur: 0.85, midi: G5, vel: 0.98 },
   { beat: 98.25, dur: 0.9, midi: B5, vel: 1.0 },
   { beat: 99.3, dur: 1.0, midi: A5, vel: 0.96 },
-  { beat: 100.4, dur: 1.1, midi: Gs5(79), vel: 0.95 }, // E7 color -> G5/Gs5
+  { beat: 100.4, dur: 1.1, midi: G5, vel: 0.95 },
   { beat: 102.0, dur: 1.1, midi: E5, vel: 0.92 },
 
   { beat: 104.0, dur: 0.7, midi: E5, vel: 0.92 },
@@ -234,9 +237,26 @@ const MELODY: NoteEvent[] = [
   { beat: 108.0, dur: 2.8, midi: G5, vel: 1.0 },
 ];
 
-function Gs5(fallback: number): number {
-  return fallback; // G5 keeps clean G major consonance over E7/G#
-}
+// Timed lyrics for Mariah Carey's "All I Want for Christmas Is You"
+const TIMED_LYRICS: Array<{ t: number; line: string }> = [
+  { t: 0, line: '♪ Chuông tuyết mở đầu...' },
+  { t: 5, line: '♪ I don’t want a lot for Christmas...' },
+  { t: 13, line: '♪ There is just one thing I need...' },
+  { t: 21, line: '♪ I don’t care about the presents underneath the Christmas tree' },
+  { t: 31, line: '♪ I just want you for my own, more than you could ever know' },
+  { t: 40, line: '♪ Make my wish come true... All I want for Christmas is you!' },
+  { t: 54, line: '♪ I don’t want a lot for Christmas, there is just one thing I need' },
+  { t: 69, line: '♪ I won’t even wish for snow, I’m just gonna keep on waiting...' },
+  { t: 84, line: '♪ I just want you for my own, more than you could ever know' },
+  { t: 94, line: '♪ Make my wish come true... Baby, all I want for Christmas is you!' },
+  { t: 108, line: '♪ Oh, I won’t ask for much this Christmas...' },
+  { t: 122, line: '♪ Santa Claus won’t make me happy with a toy on Christmas Day' },
+  { t: 135, line: '♪ I just want you for my own... All I want for Christmas is you!' },
+  { t: 155, line: '♪ Oh, all the lights are shining so brightly everywhere...' },
+  { t: 185, line: '♪ All I want for Christmas is you, baby!' },
+];
+
+const OFFICIAL_YT_IDS = ['aAkMkVFwAoo', 'NrGGIoDL6U4', 'yXQViqx6GMY', 'RmUWWVZw28E'];
 
 export class ChristmasAudioEngine {
   private ctx: AudioContext | null = null;
@@ -247,18 +267,28 @@ export class ChristmasAudioEngine {
   private analyser: AnalyserNode | null = null;
   private freqBuffer: Uint8Array<ArrayBuffer> = new Uint8Array(new ArrayBuffer(128));
 
+  private mode: MusicMode = 'vocal';
   private isPlayingState = false;
-  private volume = 0.72;
+  private volume = 0.78;
   private vinylCrackleEnabled = true;
   private crackleNode: AudioBufferSourceNode | null = null;
   private crackleGain: GainNode | null = null;
 
+  // Piano/Celesta lookahead scheduler
   private schedulerTimer: number | null = null;
   private nextBeatTime = 0;
   private currentBeat = 0;
   private readonly bpm = 144;
 
-  // Optional user-loaded MP3 mode
+  // YouTube official vocal integration
+  private ytPlayer: YTPlayer | null = null;
+  private ytReady = false;
+  private ytIdIndex = 0;
+  private ytContainerId = '';
+  private pendingYtPlay = false;
+  private onStateSyncCb: (() => void) | null = null;
+
+  // Custom local MP3/WAV
   private customAudioEl: HTMLAudioElement | null = null;
   private customSourceNode: MediaElementAudioSourceNode | null = null;
   private customObjectUrl: string | null = null;
@@ -268,17 +298,119 @@ export class ChristmasAudioEngine {
     return this.isPlayingState;
   }
 
+  public get musicMode(): MusicMode {
+    return this.mode;
+  }
+
   public get trackTitle(): string {
-    return this.customTrackTitle ?? 'All I Want for Christmas Is You';
+    if (this.mode === 'custom' && this.customTrackTitle) {
+      return this.customTrackTitle;
+    }
+    if (this.mode === 'piano') {
+      return 'All I Want for Christmas (Piano)';
+    }
+    return 'All I Want for Christmas Is You — Mariah Carey';
   }
 
   public get hasCustomTrack(): boolean {
     return this.customTrackTitle !== null;
   }
 
+  public onStateChange(cb: () => void): void {
+    this.onStateSyncCb = cb;
+  }
+
+  /**
+   * Preloads the YouTube IFrame API early so first user click starts vocal playback immediately.
+   */
+  public preloadVocal(containerId: string): void {
+    this.ytContainerId = containerId;
+    if (window.YT?.Player) {
+      this.createYtPlayer();
+      return;
+    }
+
+    const prevCb = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      prevCb?.();
+      this.createYtPlayer();
+    };
+
+    if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.async = true;
+      document.head.appendChild(tag);
+    }
+  }
+
+  private createYtPlayer(): void {
+    if (!window.YT?.Player || this.ytPlayer || !this.ytContainerId) return;
+    const hostEl = document.getElementById(this.ytContainerId);
+    if (!hostEl) return;
+
+    this.ytPlayer = new window.YT.Player(hostEl, {
+      width: 240,
+      height: 135,
+      videoId: OFFICIAL_YT_IDS[this.ytIdIndex],
+      playerVars: {
+        autoplay: 0,
+        controls: 1,
+        rel: 0,
+        modestbranding: 1,
+        playsinline: 1,
+        loop: 1,
+        playlist: OFFICIAL_YT_IDS[this.ytIdIndex],
+      },
+      events: {
+        onReady: () => {
+          this.ytReady = true;
+          this.ytPlayer?.setVolume(Math.round(this.volume * 100));
+          if (this.pendingYtPlay && this.mode === 'vocal') {
+            this.pendingYtPlay = false;
+            this.ytPlayer?.unMute();
+            this.ytPlayer?.playVideo();
+          }
+        },
+        onStateChange: (e) => {
+          const YTState = window.YT?.PlayerState;
+          if (!YTState) return;
+          if (e.data === YTState.ENDED && this.mode === 'vocal' && this.isPlayingState) {
+            this.ytPlayer?.playVideo();
+          } else if (e.data === YTState.PLAYING && this.mode === 'vocal') {
+            this.isPlayingState = true;
+            this.onStateSyncCb?.();
+          } else if (e.data === YTState.PAUSED && this.mode === 'vocal') {
+            this.isPlayingState = false;
+            this.stopVinylCrackle();
+            this.onStateSyncCb?.();
+          }
+        },
+        onError: () => {
+          // Try next official embed ID; if all fail, fall back cleanly to Piano mode
+          if (this.ytIdIndex + 1 < OFFICIAL_YT_IDS.length) {
+            this.ytIdIndex++;
+            this.ytPlayer?.loadVideoById(OFFICIAL_YT_IDS[this.ytIdIndex]);
+          } else {
+            this.ytReady = false;
+            if (this.mode === 'vocal') {
+              this.mode = 'piano';
+              if (this.isPlayingState) {
+                this.startPianoScheduler();
+              }
+              this.onStateSyncCb?.();
+            }
+          }
+        },
+      },
+    });
+  }
+
   private ensureContext(): AudioContext {
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AudioCtx();
 
       const compressor = this.ctx.createDynamicsCompressor();
@@ -301,7 +433,7 @@ export class ChristmasAudioEngine {
 
       this.reverbNode = this.createWarmReverb(this.ctx);
       this.reverbSend = this.ctx.createGain();
-      this.reverbSend.gain.value = 0.28;
+      this.reverbSend.gain.value = 0.3;
 
       this.musicBus.connect(compressor);
       this.musicBus.connect(this.reverbSend);
@@ -320,16 +452,15 @@ export class ChristmasAudioEngine {
   }
 
   private createWarmReverb(ctx: AudioContext): ConvolverNode {
-    const duration = 1.9;
+    const duration = 2.0;
     const length = Math.floor(ctx.sampleRate * duration);
     const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const data = impulse.getChannelData(ch);
       for (let i = 0; i < length; i++) {
-        const decay = Math.pow(1 - i / length, 2.6);
-        // Gentle low-pass smoothing by blending previous sample
+        const decay = Math.pow(1 - i / length, 2.5);
         const white = Math.random() * 2 - 1;
-        data[i] = (i > 0 ? data[i - 1] * 0.45 + white * 0.55 : white) * decay * 0.45;
+        data[i] = (i > 0 ? data[i - 1] * 0.45 + white * 0.55 : white) * decay * 0.42;
       }
     }
     const convolver = ctx.createConvolver();
@@ -342,6 +473,9 @@ export class ChristmasAudioEngine {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.03);
     }
+    if (this.ytReady && this.ytPlayer) {
+      this.ytPlayer.setVolume(Math.round(this.volume * 100));
+    }
   }
 
   public getVolume(): number {
@@ -351,12 +485,24 @@ export class ChristmasAudioEngine {
   public setVinylCrackle(enabled: boolean): void {
     this.vinylCrackleEnabled = enabled;
     if (this.crackleGain && this.ctx) {
-      this.crackleGain.gain.setTargetAtTime(enabled && this.isPlayingState ? 0.045 : 0, this.ctx.currentTime, 0.08);
+      const target = enabled && this.isPlayingState ? 0.038 : 0;
+      this.crackleGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
     }
   }
 
   public isVinylCrackleEnabled(): boolean {
     return this.vinylCrackleEnabled;
+  }
+
+  public setMode(nextMode: 'vocal' | 'piano'): void {
+    if (this.mode === nextMode) return;
+    const wasPlaying = this.isPlayingState;
+    this.pause();
+    this.mode = nextMode;
+    if (wasPlaying) {
+      this.play();
+    }
+    this.onStateSyncCb?.();
   }
 
   public togglePlay(): boolean {
@@ -369,31 +515,47 @@ export class ChristmasAudioEngine {
   }
 
   public play(): void {
-    const ctx = this.ensureContext();
+    this.ensureContext();
     if (this.isPlayingState) return;
     this.isPlayingState = true;
 
     this.playNeedleDrop();
     this.startVinylCrackle();
 
-    if (this.customAudioEl) {
+    if (this.mode === 'custom' && this.customAudioEl) {
       void this.customAudioEl.play();
       return;
     }
 
-    this.nextBeatTime = ctx.currentTime + 0.14;
-    if (this.schedulerTimer === null) {
-      this.schedulerTimer = window.setInterval(() => this.scheduleLoop(), 25);
+    if (this.mode === 'vocal') {
+      if (this.ytReady && this.ytPlayer) {
+        this.ytPlayer.unMute();
+        this.ytPlayer.setVolume(Math.round(this.volume * 100));
+        this.ytPlayer.playVideo();
+      } else {
+        this.pendingYtPlay = true;
+      }
+      return;
     }
+
+    this.startPianoScheduler();
   }
 
   public pause(): void {
-    if (!this.isPlayingState) return;
+    if (!this.isPlayingState && !this.pendingYtPlay) return;
     this.isPlayingState = false;
+    this.pendingYtPlay = false;
 
     if (this.schedulerTimer !== null) {
       clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
+    }
+    if (this.ytReady && this.ytPlayer) {
+      try {
+        this.ytPlayer.pauseVideo();
+      } catch {
+        // ignore if iframe detached
+      }
     }
     if (this.customAudioEl) {
       this.customAudioEl.pause();
@@ -401,9 +563,16 @@ export class ChristmasAudioEngine {
     this.stopVinylCrackle();
   }
 
+  private startPianoScheduler(): void {
+    if (!this.ctx) return;
+    this.nextBeatTime = this.ctx.currentTime + 0.14;
+    if (this.schedulerTimer === null) {
+      this.schedulerTimer = window.setInterval(() => this.scheduleLoop(), 25);
+    }
+  }
+
   public async loadCustomAudioFile(file: File): Promise<void> {
     const ctx = this.ensureContext();
-    const wasPlaying = this.isPlayingState;
     this.pause();
 
     if (this.customObjectUrl) {
@@ -411,6 +580,7 @@ export class ChristmasAudioEngine {
     }
     this.customObjectUrl = URL.createObjectURL(file);
     this.customTrackTitle = file.name.replace(/\.[^/.]+$/, '');
+    this.mode = 'custom';
 
     if (!this.customAudioEl) {
       this.customAudioEl = new Audio();
@@ -423,9 +593,8 @@ export class ChristmasAudioEngine {
     }
 
     this.customAudioEl.src = this.customObjectUrl;
-    if (wasPlaying || true) {
-      this.play();
-    }
+    this.play();
+    this.onStateSyncCb?.();
   }
 
   public resetToBuiltInTrack(): void {
@@ -440,9 +609,30 @@ export class ChristmasAudioEngine {
     }
     this.customTrackTitle = null;
     this.currentBeat = 0;
+    this.mode = 'vocal';
     if (wasPlaying) {
       this.play();
     }
+    this.onStateSyncCb?.();
+  }
+
+  public getCurrentLyric(): string {
+    if (!this.isPlayingState) return '';
+    if (this.mode === 'custom') return 'Đang phát bản nhạc tùy chỉnh trên đĩa than';
+    if (this.mode === 'piano') return 'Phiên bản Piano & Hộp nhạc Giáng Sinh';
+
+    let t = 0;
+    try {
+      t = this.ytReady && this.ytPlayer ? this.ytPlayer.getCurrentTime() : 0;
+    } catch {
+      t = 0;
+    }
+    let current = TIMED_LYRICS[0].line;
+    for (const item of TIMED_LYRICS) {
+      if (t >= item.t) current = item.line;
+      else break;
+    }
+    return current;
   }
 
   private startVinylCrackle(): void {
@@ -452,10 +642,9 @@ export class ChristmasAudioEngine {
     const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < len; i++) {
-      // Soft tape/vinyl warmth + occasional tiny dust pop
-      let sample = (Math.random() * 2 - 1) * 0.08;
-      if (Math.random() < 0.00045) {
-        sample += (Math.random() > 0.5 ? 1 : -1) * (0.4 + Math.random() * 0.5);
+      let sample = (Math.random() * 2 - 1) * 0.065;
+      if (Math.random() < 0.0004) {
+        sample += (Math.random() > 0.5 ? 1 : -1) * (0.35 + Math.random() * 0.45);
       }
       data[i] = sample;
     }
@@ -470,7 +659,7 @@ export class ChristmasAudioEngine {
     filter.Q.value = 0.8;
 
     const gain = ctx.createGain();
-    gain.gain.value = this.vinylCrackleEnabled ? 0.045 : 0;
+    gain.gain.value = this.vinylCrackleEnabled ? 0.038 : 0;
 
     src.connect(filter);
     filter.connect(gain);
@@ -495,18 +684,16 @@ export class ChristmasAudioEngine {
   }
 
   private beatDuration(beat: number): number {
-    // Intro beats (0..16) breathe gently like Mariah's iconic rubato intro; then lively 146 BPM swing!
     const effBpm = beat < 16 ? 104 : this.bpm;
     return 60 / effBpm;
   }
 
   private scheduleLoop(): void {
-    if (!this.ctx || !this.isPlayingState) return;
+    if (!this.ctx || !this.isPlayingState || this.mode !== 'piano') return;
     const lookahead = 0.14;
 
     while (this.nextBeatTime < this.ctx.currentTime + lookahead) {
       this.scheduleStep(this.currentBeat, this.nextBeatTime);
-      // Step by 0.25 beats (16th-note resolution)
       const stepBeats = 0.25;
       this.nextBeatTime += stepBeats * this.beatDuration(this.currentBeat);
       this.currentBeat += stepBeats;
@@ -520,27 +707,22 @@ export class ChristmasAudioEngine {
     const secPerBeat = this.beatDuration(beat);
     const eps = 0.001;
 
-    // 1. Intro sparkling celesta notes
     for (const n of INTRO_BELLS) {
       if (Math.abs(n.beat - beat) < eps) {
         this.playCelesta(n.midi, time, n.dur * secPerBeat, n.vel ?? 0.8);
       }
     }
 
-    // 2. Chords & upright bass
     for (const ch of CHORDS) {
       if (Math.abs(ch.beat - beat) < eps) {
         const v = ch.vel ?? 0.82;
         if (beat < 16) {
-          // Warm sustained pad-piano in intro
           this.playWarmPianoChord(ch.midis, time, ch.dur * secPerBeat * 0.95, v * 0.65);
         } else {
-          // Bouncy Motown-swing piano hits on beats 1, 2, 3, 4
           for (let b = 0; b < ch.dur; b += 1) {
             const hitTime = time + b * secPerBeat;
             const accent = b % 2 === 0 ? 0.72 : 0.56;
             this.playWarmPianoChord(ch.midis, hitTime, secPerBeat * 0.58, v * accent);
-            // Walking / bouncing bass
             const bassNote = b === 2 ? ch.bassMidi + 7 : ch.bassMidi;
             this.playBass(bassNote, hitTime, secPerBeat * 0.82, v * 0.85);
           }
@@ -548,30 +730,27 @@ export class ChristmasAudioEngine {
       }
     }
 
-    // 3. Lead melody (plus gentle harmony bell sparkle in Chorus)
+    // Warm acoustic Grand Piano + gentle bell doubling (NO flute/whistle!)
     for (const m of MELODY) {
       if (Math.abs(m.beat - beat) < eps) {
         const durSec = m.dur * secPerBeat;
-        this.playLeadVoice(m.midi, time, durSec, m.vel ?? 0.9);
+        this.playGrandPianoNote(m.midi, time, durSec, m.vel ?? 0.9);
         if (beat >= 80) {
-          this.playCelesta(m.midi + 12, time, durSec * 0.9, 0.25);
+          this.playCelesta(m.midi + 12, time, durSec * 0.9, 0.26);
         }
       }
     }
 
-    // 4. Crisp swing sleigh bells & brush percussion (beats 16..112)
     if (beat >= 16) {
       const sub = beat % 1;
       if (Math.abs(sub) < eps) {
-        // Quarter-note sleigh bells
         this.playSleighBellPulse(time, beat % 2 === 0 ? 0.22 : 0.16);
         if (Math.floor(beat) % 2 === 0) {
           this.playSoftKick(time, 0.34);
         } else {
           this.playBrushSnare(time, 0.22);
         }
-      } else if (Math.abs(sub - 0.66) < 0.09 && Math.abs(sub - 0.75) < eps) {
-        // Swung upbeat sleigh bell shimmer
+      } else if (Math.abs(sub - 0.75) < eps) {
         this.playSleighBellPulse(time + 0.02, 0.11);
       }
     }
@@ -592,23 +771,64 @@ export class ChristmasAudioEngine {
     const g1 = ctx.createGain();
     const g2 = ctx.createGain();
     g1.gain.setValueAtTime(0.0001, time);
-    g1.gain.linearRampToValueAtTime(0.16 * vel, time + 0.008);
-    g1.gain.exponentialRampToValueAtTime(0.0008, time + Math.max(0.25, dur * 1.4));
+    g1.gain.linearRampToValueAtTime(0.15 * vel, time + 0.006);
+    g1.gain.exponentialRampToValueAtTime(0.0008, time + Math.max(0.28, dur * 1.45));
 
     g2.gain.setValueAtTime(0.0001, time);
-    g2.gain.linearRampToValueAtTime(0.06 * vel, time + 0.005);
-    g2.gain.exponentialRampToValueAtTime(0.0005, time + 0.22);
+    g2.gain.linearRampToValueAtTime(0.055 * vel, time + 0.005);
+    g2.gain.exponentialRampToValueAtTime(0.0005, time + 0.24);
 
     osc1.connect(g1);
     osc2.connect(g2);
     g1.connect(this.musicBus);
     g2.connect(this.musicBus);
 
-    const stopAt = time + Math.max(0.3, dur * 1.45);
+    const stopAt = time + Math.max(0.32, dur * 1.5);
     osc1.start(time);
     osc2.start(time);
     osc1.stop(stopAt);
     osc2.stop(stopAt);
+  }
+
+  private playGrandPianoNote(midi: number, time: number, dur: number, vel: number): void {
+    if (!this.ctx || !this.musicBus) return;
+    const ctx = this.ctx;
+    const freq = midiToFreq(midi);
+
+    // Rich piano hammer + harmonic body (percussive decay, zero whistling LFO)
+    const oscFund = ctx.createOscillator();
+    const oscHarm = ctx.createOscillator();
+    oscFund.type = 'triangle';
+    oscHarm.type = 'sine';
+    oscFund.frequency.setValueAtTime(freq, time);
+    oscHarm.frequency.setValueAtTime(freq * 2, time);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(3400, time);
+    filter.frequency.exponentialRampToValueAtTime(980, time + Math.max(0.2, dur * 0.9));
+
+    const gMain = ctx.createGain();
+    gMain.gain.setValueAtTime(0.0001, time);
+    gMain.gain.linearRampToValueAtTime(0.24 * vel, time + 0.008);
+    gMain.gain.exponentialRampToValueAtTime(0.001, time + Math.max(0.45, dur * 1.35));
+
+    const gHarm = ctx.createGain();
+    gHarm.gain.setValueAtTime(0.0001, time);
+    gHarm.gain.linearRampToValueAtTime(0.07 * vel, time + 0.005);
+    gHarm.gain.exponentialRampToValueAtTime(0.0008, time + 0.22);
+
+    oscFund.connect(filter);
+    oscHarm.connect(gHarm);
+    gHarm.connect(filter);
+    filter.connect(gMain);
+    gMain.connect(this.musicBus);
+
+    const stopAt = time + Math.max(0.5, dur * 1.4);
+    oscFund.start(time);
+    oscHarm.start(time);
+    oscFund.stop(stopAt);
+    oscHarm.stop(stopAt);
   }
 
   private playWarmPianoChord(midis: number[], time: number, dur: number, vel: number): void {
@@ -617,13 +837,13 @@ export class ChristmasAudioEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2600, time);
-    filter.frequency.exponentialRampToValueAtTime(950, time + dur);
+    filter.frequency.setValueAtTime(2400, time);
+    filter.frequency.exponentialRampToValueAtTime(880, time + dur);
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(0.11 * vel, time + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.08);
+    gain.gain.linearRampToValueAtTime(0.11 * vel, time + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.1);
 
     filter.connect(gain);
     gain.connect(this.musicBus);
@@ -661,61 +881,9 @@ export class ChristmasAudioEngine {
     osc.stop(time + dur + 0.04);
   }
 
-  private playLeadVoice(midi: number, time: number, dur: number, vel: number): void {
-    if (!this.ctx || !this.musicBus) return;
-    const ctx = this.ctx;
-    const freq = midiToFreq(midi);
-
-    const oscMain = ctx.createOscillator();
-    const oscWarm = ctx.createOscillator();
-    oscMain.type = 'sine';
-    oscWarm.type = 'triangle';
-    oscMain.frequency.setValueAtTime(freq, time);
-    oscWarm.frequency.setValueAtTime(freq, time);
-
-    // Gentle singing vibrato after initial attack
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    lfo.frequency.value = 5.2;
-    lfoGain.gain.setValueAtTime(0, time);
-    lfoGain.gain.linearRampToValueAtTime(freq * 0.007, time + 0.16);
-    lfo.connect(lfoGain);
-    lfoGain.connect(oscMain.frequency);
-    lfoGain.connect(oscWarm.frequency);
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2400, time);
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(0.20 * vel, time + 0.025);
-    gain.gain.setValueAtTime(0.17 * vel, time + Math.max(0.03, dur * 0.72));
-    gain.gain.exponentialRampToValueAtTime(0.0008, time + dur + 0.09);
-
-    const warmGain = ctx.createGain();
-    warmGain.gain.value = 0.35;
-
-    oscMain.connect(filter);
-    oscWarm.connect(warmGain);
-    warmGain.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.musicBus);
-
-    const stopAt = time + dur + 0.12;
-    lfo.start(time);
-    oscMain.start(time);
-    oscWarm.start(time);
-    lfo.stop(stopAt);
-    oscMain.stop(stopAt);
-    oscWarm.stop(stopAt);
-  }
-
   private playSleighBellPulse(time: number, vel: number): void {
     if (!this.ctx || !this.musicBus) return;
     const ctx = this.ctx;
-
-    // Tiny metallic bell partials + high-passed sparkle burst
     const bellFreqs = [3420, 4680, 6190];
     for (const f of bellFreqs) {
       const osc = ctx.createOscillator();
@@ -777,9 +945,6 @@ export class ChristmasAudioEngine {
     src.start(time);
   }
 
-  /**
-   * Subtle needle-drop click when lowering tonearm onto the vinyl.
-   */
   public playNeedleDrop(): void {
     if (!this.ctx || !this.musicBus) return;
     const ctx = this.ctx;
@@ -800,9 +965,6 @@ export class ChristmasAudioEngine {
     osc.stop(now + 0.22);
   }
 
-  /**
-   * Joyful sleigh-bell chime SFX when clicking Santa Claus.
-   */
   public playSleighBellChime(): void {
     const ctx = this.ensureContext();
     const now = ctx.currentTime;
@@ -814,13 +976,37 @@ export class ChristmasAudioEngine {
     });
   }
 
-  /**
-   * Returns normalized audio energy, bass, and 5 equalizer bar levels.
-   */
   public getMetrics(): AudioMetrics {
-    if (!this.analyser || !this.isPlayingState) {
+    if (!this.isPlayingState) {
       return { energy: 0, bass: 0, bars: [0.08, 0.08, 0.08, 0.08, 0.08] };
     }
+
+    // In YouTube vocal mode, compute rhythmic beat-synced metrics from track timestamp
+    if (this.mode === 'vocal') {
+      let t = performance.now() * 0.001;
+      try {
+        if (this.ytReady && this.ytPlayer) {
+          t = this.ytPlayer.getCurrentTime();
+        }
+      } catch {
+        // fallback to wall clock
+      }
+      const inChorus = t >= 52;
+      const tempoHz = inChorus ? 2.5 : 1.3;
+      const beatPulse = Math.pow(0.5 + 0.5 * Math.sin(t * Math.PI * 2 * tempoHz), 1.8);
+      const baseEnergy = inChorus ? 0.48 + beatPulse * 0.42 : 0.24 + beatPulse * 0.28;
+      const bass = inChorus ? 0.38 + beatPulse * 0.55 : 0.18 + beatPulse * 0.25;
+      const bars = [0, 1, 2, 3, 4].map((idx) => {
+        const wave = 0.5 + 0.5 * Math.sin(t * (5.8 + idx * 1.9) + idx * 1.2);
+        return Math.min(1, Math.max(0.18, baseEnergy * (0.65 + wave * 0.55)));
+      });
+      return { energy: baseEnergy, bass, bars };
+    }
+
+    if (!this.analyser) {
+      return { energy: 0, bass: 0, bars: [0.12, 0.12, 0.12, 0.12, 0.12] };
+    }
+
     this.analyser.getByteFrequencyData(this.freqBuffer);
     const len = this.freqBuffer.length;
     let sum = 0;

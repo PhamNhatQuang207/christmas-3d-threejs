@@ -126,10 +126,10 @@ export function createGifts(): GiftsRig {
     { x: -0.68, z: -0.95, w: 0.46, h: 0.46, d: 0.46, rotY: 0.32, wrapVariant: 4, ribbonColor: 0xb81f27 },
     { x: -0.52, z: -1.75, w: 0.54, h: 0.34, d: 0.44, rotY: -0.2, wrapVariant: 1, ribbonColor: 0xe6bf65 },
     { x: 0.22, z: -2.18, w: 0.46, h: 0.36, d: 0.46, rotY: 0.5, wrapVariant: 5, ribbonColor: 0x9e1a22 },
-    // Gifts near Santa's boots & toy sack
-    { x: -0.78, z: 0.92, w: 0.4, h: 0.3, d: 0.38, rotY: 0.45, wrapVariant: 2, ribbonColor: 0xe8c368 },
+    // Gifts near Santa's boots & lantern (clear of boots & brass lantern)
+    { x: -0.62, z: 1.08, w: 0.4, h: 0.3, d: 0.38, rotY: 0.45, wrapVariant: 2, ribbonColor: 0xe8c368 },
     { x: -1.45, z: 1.25, w: 0.44, h: 0.28, d: 0.36, rotY: -0.35, wrapVariant: 1, ribbonColor: 0xc22028 },
-    { x: -1.85, z: 0.22, w: 0.36, h: 0.34, d: 0.36, rotY: 0.2, wrapVariant: 0, ribbonColor: 0xf0d285, cylindrical: true },
+    { x: -1.92, z: 0.28, w: 0.36, h: 0.34, d: 0.36, rotY: 0.2, wrapVariant: 0, ribbonColor: 0xf0d285, cylindrical: true },
     { x: -0.35, z: 0.58, w: 0.34, h: 0.28, d: 0.34, rotY: -0.18, wrapVariant: 5, ribbonColor: 0x195e3a },
   ];
 

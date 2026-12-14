@@ -26,12 +26,12 @@ const CAMERA_PRESETS: Record<string, CameraPreset> = {
     target: new THREE.Vector3(-0.15, 1.6, -0.35),
   },
   tree: {
-    pos: new THREE.Vector3(3.75, 2.75, 3.85),
-    target: new THREE.Vector3(0.65, 2.25, -1.15),
+    pos: new THREE.Vector3(4.15, 2.55, 4.35),
+    target: new THREE.Vector3(0.65, 2.32, -1.15),
   },
   santa: {
-    pos: new THREE.Vector3(-0.35, 1.55, 3.15),
-    target: new THREE.Vector3(-1.35, 1.05, 0.55),
+    pos: new THREE.Vector3(-0.2, 1.48, 3.65),
+    target: new THREE.Vector3(-1.35, 0.92, 0.55),
   },
   fireplace: {
     pos: new THREE.Vector3(-1.55, 1.45, -2.35),
@@ -113,8 +113,9 @@ function init(): void {
     recordPlayer.group
   );
 
-  // 5. Audio Engine
+  // 5. Audio Engine (preload official vocal YouTube player immediately)
   const audio = new ChristmasAudioEngine();
+  audio.preloadVocal('yt-player-frame');
 
   // 6. Camera Transition State
   let camTransition: { active: boolean; pos: THREE.Vector3; target: THREE.Vector3 } = {
@@ -134,7 +135,12 @@ function init(): void {
   const iconPause = document.getElementById('icon-pause') as unknown as SVGElement;
   const uiVinylDisc = document.getElementById('ui-vinyl-disc') as HTMLDivElement;
   const uiTrackTitle = document.getElementById('ui-track-title') as HTMLDivElement;
+  const uiLyricLine = document.getElementById('ui-lyric-line') as HTMLDivElement;
   const volumeSlider = document.getElementById('volume-slider') as HTMLInputElement;
+  const btnModeVocal = document.getElementById('btn-mode-vocal') as HTMLButtonElement;
+  const btnModePiano = document.getElementById('btn-mode-piano') as HTMLButtonElement;
+  const btnToggleVideo = document.getElementById('btn-toggle-video') as HTMLButtonElement;
+  const ytDrawer = document.getElementById('yt-drawer') as HTMLDivElement;
   const btnCrackle = document.getElementById('btn-crackle') as HTMLButtonElement;
   const inputCustomAudio = document.getElementById('input-custom-audio') as HTMLInputElement;
   const btnResetTrack = document.getElementById('btn-reset-track') as HTMLButtonElement;
@@ -148,6 +154,7 @@ function init(): void {
 
   const syncPlayerUI = () => {
     const playing = audio.isPlaying;
+    const mode = audio.musicMode;
     iconPlay.toggleAttribute('hidden', playing);
     iconPause.toggleAttribute('hidden', !playing);
     uiVinylDisc.classList.toggle('spinning', playing);
@@ -155,8 +162,18 @@ function init(): void {
       startCta.classList.add('hidden');
     }
     uiTrackTitle.textContent = audio.trackTitle;
+    btnModeVocal.classList.toggle('active', mode === 'vocal');
+    btnModePiano.classList.toggle('active', mode === 'piano');
+    btnToggleVideo.hidden = mode !== 'vocal';
+    if (mode !== 'vocal') {
+      ytDrawer.classList.remove('open');
+      btnToggleVideo.classList.remove('active');
+    }
     btnResetTrack.hidden = !audio.hasCustomTrack;
+    uiLyricLine.hidden = !playing;
   };
+
+  audio.onStateChange(syncPlayerUI);
 
   const toggleMusic = () => {
     audio.togglePlay();
@@ -171,6 +188,22 @@ function init(): void {
   });
 
   btnPlayPause.addEventListener('click', toggleMusic);
+
+  btnModeVocal.addEventListener('click', () => {
+    audio.setMode('vocal');
+    syncPlayerUI();
+  });
+
+  btnModePiano.addEventListener('click', () => {
+    audio.setMode('piano');
+    syncPlayerUI();
+  });
+
+  btnToggleVideo.addEventListener('click', () => {
+    const isOpen = ytDrawer.classList.toggle('open');
+    btnToggleVideo.classList.toggle('active', isOpen);
+    ytDrawer.setAttribute('aria-hidden', String(!isOpen));
+  });
 
   volumeSlider.addEventListener('input', () => {
     audio.setVolume(parseFloat(volumeSlider.value));
@@ -393,6 +426,12 @@ function init(): void {
     for (let i = 0; i < eqSpans.length; i++) {
       const level = audio.isPlaying ? metrics.bars[i] ?? 0.15 : 0.14;
       eqSpans[i].style.height = `${Math.round(level * 100)}%`;
+    }
+    if (audio.isPlaying) {
+      const lyric = audio.getCurrentLyric();
+      if (uiLyricLine.textContent !== lyric) {
+        uiLyricLine.textContent = lyric;
+      }
     }
 
     environment.update(elapsed);

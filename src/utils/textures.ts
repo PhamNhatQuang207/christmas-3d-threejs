@@ -660,3 +660,523 @@ export function createHoHoTexture(text = 'Ho! Ho! Ho!'): THREE.CanvasTexture {
 
   return finalizeTexture(key, canvas, true, 1, 1);
 }
+
+/**
+ * Generates Santa's deep crimson wool-velvet coat texture with ornate
+ * gold filigree embroidery along the hem and front opening, plus weave bump.
+ */
+export function createSantaCoatTexture(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} {
+  const keyMap = 'santa-coat-map';
+  const keyBump = 'santa-coat-bump';
+  const cachedMap = textureCache.get(keyMap);
+  const cachedBump = textureCache.get(keyBump);
+  if (cachedMap && cachedBump) return { map: cachedMap, bumpMap: cachedBump };
+
+  const size = 512;
+  const [canvas, ctx] = makeCanvas(size, size);
+  const [bumpCanvas, bCtx] = makeCanvas(size, size);
+
+  // Rich crimson velvet wool gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, size);
+  bg.addColorStop(0, '#9c171e');
+  bg.addColorStop(0.55, '#a81c23');
+  bg.addColorStop(1, '#7a1016');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  bCtx.fillStyle = '#7c7c7c';
+  bCtx.fillRect(0, 0, size, size);
+
+  let seed = 777;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  // Fine woven wool fiber & subtle snow dust flecks
+  for (let i = 0; i < 4200; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const isLight = rand() > 0.5;
+    ctx.fillStyle = isLight ? 'rgba(220, 60, 68, 0.14)' : 'rgba(60, 6, 10, 0.16)';
+    ctx.fillRect(x, y, 2, 1.5);
+    bCtx.fillStyle = isLight ? 'rgba(155, 155, 155, 0.35)' : 'rgba(95, 95, 95, 0.35)';
+    bCtx.fillRect(x, y, 2, 2);
+  }
+  for (let i = 0; i < 95; i++) {
+    ctx.fillStyle = `rgba(255, 250, 245, ${0.15 + rand() * 0.28})`;
+    ctx.beginPath();
+    ctx.arc(rand() * size, rand() * size, 0.7 + rand() * 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Gold filigree scroll helper
+  const drawScrollMotif = (
+    cx: number,
+    cy: number,
+    scale: number,
+    flipX = 1
+  ) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale * flipX, scale);
+    ctx.strokeStyle = '#dfba63';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(10, -14, 24, -10, 20, 2);
+    ctx.bezierCurveTo(17, 10, 8, 7, 11, 0);
+    ctx.moveTo(8, -5);
+    ctx.bezierCurveTo(14, -22, 30, -24, 34, -10);
+    ctx.stroke();
+
+    ctx.fillStyle = '#f2d68a';
+    ctx.beginPath();
+    ctx.arc(20, 2, 2.3, 0, Math.PI * 2);
+    ctx.arc(34, -10, 2.0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    bCtx.save();
+    bCtx.translate(cx, cy);
+    bCtx.scale(scale * flipX, scale);
+    bCtx.strokeStyle = '#e4e4e4';
+    bCtx.lineWidth = 3;
+    bCtx.beginPath();
+    bCtx.moveTo(0, 0);
+    bCtx.bezierCurveTo(10, -14, 24, -10, 20, 2);
+    bCtx.stroke();
+    bCtx.restore();
+  };
+
+  // Bottom hem gold embroidery band (Canvas bottom corresponds to UV v near 0)
+  const hemY = size * 0.88;
+  ctx.strokeStyle = '#d7af54';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, hemY + 14);
+  ctx.lineTo(size, hemY + 14);
+  ctx.stroke();
+
+  for (let x = 18; x < size; x += 36) {
+    drawScrollMotif(x, hemY, 0.72, 1);
+    drawScrollMotif(x + 18, hemY + 4, 0.62, -1);
+  }
+
+  // Front opening vertical filigree borders flanking u = 0.5 (x = 256)
+  for (let y = size * 0.14; y < size * 0.84; y += 34) {
+    drawScrollMotif(size * 0.435, y, 0.65, -1);
+    drawScrollMotif(size * 0.565, y, 0.65, 1);
+  }
+
+  return {
+    map: finalizeTexture(keyMap, canvas, true, 1, 1),
+    bumpMap: finalizeTexture(keyBump, bumpCanvas, false, 1, 1),
+  };
+}
+
+/**
+ * Generates warm cream-ivory fluffy shearling wool texture + high-relief bump.
+ */
+export function createShearlingFurTexture(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} {
+  const keyMap = 'shearling-map';
+  const keyBump = 'shearling-bump';
+  const cachedMap = textureCache.get(keyMap);
+  const cachedBump = textureCache.get(keyBump);
+  if (cachedMap && cachedBump) return { map: cachedMap, bumpMap: cachedBump };
+
+  const size = 256;
+  const [canvas, ctx] = makeCanvas(size, size);
+  const [bumpCanvas, bCtx] = makeCanvas(size, size);
+
+  ctx.fillStyle = '#efe7d8';
+  ctx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#707070';
+  bCtx.fillRect(0, 0, size, size);
+
+  let seed = 321;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  for (let i = 0; i < 650; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const r = 3 + rand() * 8;
+    const shade = 225 + ((rand() * 30) | 0);
+    ctx.fillStyle = `rgba(${shade}, ${shade - 8}, ${shade - 22}, 0.55)`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    const bVal = 110 + ((rand() * 135) | 0);
+    bCtx.fillStyle = `rgba(${bVal}, ${bVal}, ${bVal}, 0.65)`;
+    bCtx.beginPath();
+    bCtx.arc(x, y, r * 0.9, 0, Math.PI * 2);
+    bCtx.fill();
+  }
+
+  return {
+    map: finalizeTexture(keyMap, canvas, true, 2, 2),
+    bumpMap: finalizeTexture(keyBump, bumpCanvas, false, 2, 2),
+  };
+}
+
+/**
+ * Generates weathered espresso-brown leather grain + saddle stitching.
+ */
+export function createLeatherTexture(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} {
+  const keyMap = 'leather-map';
+  const keyBump = 'leather-bump';
+  const cachedMap = textureCache.get(keyMap);
+  const cachedBump = textureCache.get(keyBump);
+  if (cachedMap && cachedBump) return { map: cachedMap, bumpMap: cachedBump };
+
+  const size = 256;
+  const [canvas, ctx] = makeCanvas(size, size);
+  const [bumpCanvas, bCtx] = makeCanvas(size, size);
+
+  ctx.fillStyle = '#3d2416';
+  ctx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, size, size);
+
+  let seed = 888;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  for (let i = 0; i < 1600; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const r = 1 + rand() * 3.5;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(86, 52, 32, 0.25)' : 'rgba(26, 14, 8, 0.28)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    bCtx.fillStyle = rand() > 0.5 ? 'rgba(165, 165, 165, 0.35)' : 'rgba(95, 95, 95, 0.35)';
+    bCtx.beginPath();
+    bCtx.arc(x, y, r, 0, Math.PI * 2);
+    bCtx.fill();
+  }
+
+  // Subtle top & bottom saddle stitching
+  ctx.strokeStyle = '#8a6244';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([7, 5]);
+  for (const sy of [16, size - 16]) {
+    ctx.beginPath();
+    ctx.moveTo(0, sy);
+    ctx.lineTo(size, sy);
+    ctx.stroke();
+  }
+
+  return {
+    map: finalizeTexture(keyMap, canvas, true, 2, 1),
+    bumpMap: finalizeTexture(keyBump, bumpCanvas, false, 2, 1),
+  };
+}
+
+/**
+ * Generates Nordic Fair-Isle knitted wool pattern for Santa's mittens.
+ */
+export function createKnitMittenTexture(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} {
+  const keyMap = 'knit-mitten-map';
+  const keyBump = 'knit-mitten-bump';
+  const cachedMap = textureCache.get(keyMap);
+  const cachedBump = textureCache.get(keyBump);
+  if (cachedMap && cachedBump) return { map: cachedMap, bumpMap: cachedBump };
+
+  const size = 256;
+  const [canvas, ctx] = makeCanvas(size, size);
+  const [bumpCanvas, bCtx] = makeCanvas(size, size);
+
+  ctx.fillStyle = '#927966';
+  ctx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#757575';
+  bCtx.fillRect(0, 0, size, size);
+
+  // Horizontal Nordic bands (cranberry, cream, taupe diamonds)
+  const bands = [
+    { y: 24, h: 36, color: '#8f252a' },
+    { y: 80, h: 46, color: '#dcd2c2' },
+    { y: 146, h: 38, color: '#8f252a' },
+    { y: 204, h: 32, color: '#6e5849' },
+  ];
+  for (const b of bands) {
+    ctx.fillStyle = b.color;
+    ctx.fillRect(0, b.y, size, b.h);
+  }
+
+  // Snowflake diamond motifs along cream band
+  ctx.fillStyle = '#8f252a';
+  for (let x = 16; x < size; x += 32) {
+    ctx.beginPath();
+    ctx.moveTo(x, 88);
+    ctx.lineTo(x + 10, 103);
+    ctx.lineTo(x, 118);
+    ctx.lineTo(x - 10, 103);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Knit V-stitch overlay across entire canvas
+  for (let y = 0; y < size; y += 8) {
+    for (let x = 0; x < size; x += 8) {
+      ctx.strokeStyle = 'rgba(20, 12, 8, 0.18)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(x + 1, y + 1);
+      ctx.lineTo(x + 4, y + 6);
+      ctx.lineTo(x + 7, y + 1);
+      ctx.stroke();
+
+      bCtx.strokeStyle = '#c8c8c8';
+      bCtx.lineWidth = 2;
+      bCtx.beginPath();
+      bCtx.moveTo(x + 1, y + 1);
+      bCtx.lineTo(x + 4, y + 6);
+      bCtx.lineTo(x + 7, y + 1);
+      bCtx.stroke();
+    }
+  }
+
+  return {
+    map: finalizeTexture(keyMap, canvas, true, 2, 2),
+    bumpMap: finalizeTexture(keyBump, bumpCanvas, false, 2, 2),
+  };
+}
+
+/**
+ * Generates coarse woven hessian burlap sack texture with stitched patch.
+ */
+export function createBurlapTexture(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} {
+  const keyMap = 'burlap-map';
+  const keyBump = 'burlap-bump';
+  const cachedMap = textureCache.get(keyMap);
+  const cachedBump = textureCache.get(keyBump);
+  if (cachedMap && cachedBump) return { map: cachedMap, bumpMap: cachedBump };
+
+  const size = 256;
+  const [canvas, ctx] = makeCanvas(size, size);
+  const [bumpCanvas, bCtx] = makeCanvas(size, size);
+
+  ctx.fillStyle = '#9e815b';
+  ctx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#707070';
+  bCtx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < size; i += 4) {
+    ctx.fillStyle = i % 8 === 0 ? 'rgba(65, 48, 28, 0.24)' : 'rgba(220, 198, 160, 0.16)';
+    ctx.fillRect(i, 0, 2, size);
+    ctx.fillRect(0, i, size, 2);
+
+    bCtx.fillStyle = i % 8 === 0 ? '#505050' : '#b8b8b8';
+    bCtx.fillRect(i, 0, 2, size);
+    bCtx.fillRect(0, i, size, 2);
+  }
+
+  // Subtle stitched fabric patch near lower corner
+  ctx.fillStyle = 'rgba(136, 108, 72, 0.85)';
+  ctx.fillRect(156, 148, 66, 62);
+  ctx.strokeStyle = '#9d2b2b';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([6, 5]);
+  ctx.strokeRect(156, 148, 66, 62);
+
+  return {
+    map: finalizeTexture(keyMap, canvas, true, 2, 2),
+    bumpMap: finalizeTexture(keyBump, bumpCanvas, false, 2, 2),
+  };
+}
+
+/**
+ * Generates warm Santa skin texture with airbrushed rosy cheeks & gentle forehead warmth.
+ */
+export function createSantaSkinTexture(): THREE.CanvasTexture {
+  const key = 'santa-skin';
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const size = 512;
+  const [canvas, ctx] = makeCanvas(size, size);
+  ctx.fillStyle = '#f4bfa0';
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle rosy warmth at cheek positions (u ≈ 0.41 and 0.59, v ≈ 0.45)
+  for (const cx of [size * 0.4, size * 0.6]) {
+    const grad = ctx.createRadialGradient(cx, size * 0.54, 4, cx, size * 0.54, 48);
+    grad.addColorStop(0, 'rgba(226, 98, 98, 0.65)');
+    grad.addColorStop(1, 'rgba(226, 98, 98, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  return finalizeTexture(key, canvas, true, 1, 1);
+}
+
+/**
+ * Generates botanical spruce/fir pine branch spray with alpha-tested fine needles.
+ */
+export function createPineBoughTexture(frosted = false): THREE.CanvasTexture {
+  const key = `pine-bough-${frosted ? 'frost' : 'green'}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const size = 512;
+  const [canvas, ctx] = makeCanvas(size, size);
+  ctx.clearRect(0, 0, size, size);
+
+  let seed = frosted ? 902 : 404;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  // Helper to draw dense needles along a branch segment
+  const drawSprigNeedles = (
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    needleCount: number,
+    maxLen: number
+  ) => {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const baseAngle = Math.atan2(dy, dx);
+
+    // Woody twig stem
+    ctx.strokeStyle = '#3b2617';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+
+    const greens = ['#0b2d1a', '#134427', '#1a5833', '#236b3f'];
+    for (let i = 0; i < needleCount; i++) {
+      const t = i / needleCount;
+      const px = x0 + dx * t;
+      const py = y0 + dy * t;
+      const side = i % 2 === 0 ? 1 : -1;
+      const taper = 1 - t * 0.45;
+      const len = maxLen * taper * (0.65 + rand() * 0.45);
+      const spread = (0.38 + rand() * 0.45) * side;
+      const ang = baseAngle + spread;
+      const nx = px + Math.cos(ang) * len;
+      const ny = py + Math.sin(ang) * len;
+
+      ctx.strokeStyle = greens[(rand() * greens.length) | 0];
+      ctx.lineWidth = 2.6 + rand() * 1.8;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+
+      // Subtle lighter tip or frost dusting on tips
+      if (frosted && (t > 0.55 || rand() > 0.65)) {
+        ctx.strokeStyle = 'rgba(228, 240, 248, 0.85)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(px + Math.cos(ang) * len * 0.68, py + Math.sin(ang) * len * 0.68);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+      }
+    }
+  };
+
+  // Main central stem (bottom center y=496 up to tip y=34)
+  drawSprigNeedles(256, 496, 256, 36, 130, 86);
+  // 4 lateral sub-twigs creating a feathery natural bough fan
+  drawSprigNeedles(256, 405, 118, 230, 75, 68);
+  drawSprigNeedles(256, 405, 394, 230, 75, 68);
+  drawSprigNeedles(256, 270, 140, 118, 65, 58);
+  drawSprigNeedles(256, 270, 372, 118, 65, 58);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Generates artisanal painted glass bauble textures (swirled gold, ribbed pearl, snowflake).
+ */
+export function createOrnamentTexture(variant: number): THREE.CanvasTexture {
+  const v = ((variant % 3) + 3) % 3;
+  const key = `ornament-${v}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const size = 256;
+  const [canvas, ctx] = makeCanvas(size, size);
+
+  if (v === 0) {
+    // Ruby red with swirled champagne-gold filigree band
+    ctx.fillStyle = '#b41923';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#eed082';
+    ctx.lineWidth = 5;
+    for (let x = 0; x < size; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.bezierCurveTo(x + 24, size * 0.35, x - 24, size * 0.65, x, size);
+      ctx.stroke();
+    }
+  } else if (v === 1) {
+    // Champagne gold with subtle vertical flutes & glitter dots
+    ctx.fillStyle = '#dcb55a';
+    ctx.fillRect(0, 0, size, size);
+    for (let x = 0; x < size; x += 16) {
+      ctx.fillStyle = x % 32 === 0 ? 'rgba(255, 245, 210, 0.32)' : 'rgba(120, 82, 20, 0.22)';
+      ctx.fillRect(x, 0, 8, size);
+    }
+  } else {
+    // Midnight sapphire with crisp painted white & gold snowflakes
+    ctx.fillStyle = '#18447e';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#f5ebd6';
+    ctx.lineWidth = 2.5;
+    for (let col = 0; col < 4; col++) {
+      const cx = col * 64 + 32;
+      const cy = size / 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -18);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  return finalizeTexture(key, canvas, true, 1, 1);
+}

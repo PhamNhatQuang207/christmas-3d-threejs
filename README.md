@@ -1,15 +1,15 @@
 # Giáng Sinh An Lành — Interactive 3D Christmas Diorama (Three.js)
 
-Website 3D tương tác chủ đề Giáng Sinh xây dựng bằng **Three.js**, **TypeScript**, **Vite** và **Web Audio API**.
+Website 3D tương tác chủ đề Giáng Sinh xây dựng bằng **Three.js**, **TypeScript**, **Vite**, **YouTube IFrame API** và **Web Audio API**.
 
 ## Tính năng nổi bật
 
-- **Cây thông Noel chi tiết**: 8 tầng tán lá thông xếp lớp có độ rủ tự nhiên, dây kim tuyến vàng & ruy-băng đỏ xoắn ốc, ~48 quả châu bóng, kẹo gậy, chuông đồng, ~84 bóng đèn dây tóc (3 chế độ: *Ấm áp*, *Lễ hội*, *Theo nhạc*) và ngôi sao vàng phát sáng trên đỉnh.
-- **Ông già Noel vui nhộn**: Đứng bên cạnh cây thông và túi đồ chơi; hiệu ứng cười nảy bụng mượt mà, rung râu, vẫy tay, quả bông mũ lắc theo quán tính; nhấn vào ông già Noel để kích hoạt tiếng cười *"Ho! Ho! Ho!"* cùng chuông xe trượt tuyết.
+- **Cây thông Noel tán lá thực tế**: Hơn 1.350 cành lá kim 3D (`InstancedMesh`) xếp tán rủ tự nhiên với lá xanh và đầu cành phủ tuyết nhẹ, dây chuỗi ngọc trai vàng rủ mềm, 12 nơ nhung đỏ, 54 quả châu họa tiết, 14 quả thông tự nhiên, 12 nhũ băng pha lê, 12 kẹo gậy, 10 chuông đồng, 140 bóng đèn dây tóc (3 chế độ: *Ấm áp*, *Lễ hội*, *Theo nhạc*) và ngôi sao vàng phát sáng trên đỉnh.
+- **Ông già Noel tạo hình chi tiết**: Mắt 3D có mí chớp tự nhiên, kính gọng vàng, râu xoăn nhiều lớp, áo nhung đỏ thêu hoa văn chỉ vàng + viền lông cừu mềm mại, thắt lưng da khóa đồng, găng tay len họa tiết Nordic, giày da đế dày, túi vải bố vác vai chất đầy hộp quà và tay cầm **đèn lồng dầu bằng đồng phát sáng ấm áp**; nhấn vào ông già Noel để kích hoạt tiếng cười *"Ho! Ho! Ho!"*.
 - **16 hộp quà Giáng Sinh**: Đa dạng kích thước, hộp tròn & hộp vuông xếp chồng với 6 họa tiết giấy gói khác nhau, nơ ruy-băng 3D và hiệu ứng nảy đàn hồi khi nhấn vào.
-- **Lò sưởi đá ấm cúng**: Ngọn lửa **GLSL shader** chuyển động mượt mà, củi cháy rực than hồng, tia lửa bay lên, ánh sáng hắt lung linh, vòng lá thông, 3 chiếc tất đung đưa và nến lung linh; nhấn vào lò sưởi để thổi bùng ngọn lửa.
-- **Tuyết rơi đa lớp**: Tuyết rơi dày ngoài khung cửa sổ nhìn ra rừng thông đêm trăng và tuyết nhẹ nhàng bay khắp căn phòng (có thể chuyển chế độ *Nhẹ nhàng / Tuyết dày / Tắt*).
-- **Máy đĩa nhạc cổ điển**: Đĩa vinyl quay mượt mà in nhãn *"All I Want for Christmas Is You"*, cần kim tự động hạ xuống rãnh đĩa khi phát, loa rung nhẹ theo âm trầm, nốt nhạc vàng bay lên và bộ tổng hợp **Web Audio API** chơi giai điệu *"All I Want for Christmas Is You"* (hỗ trợ bật/tắt tiếng đĩa than hoặc tải file MP3/WAV riêng).
+- **Lò sưởi đá & ngọn lửa GLSL**: Ngọn lửa shader chuyển động mượt, củi cháy rực than hồng, tia lửa bay lên, ánh sáng hắt lung linh, vòng lá thông, 3 chiếc tất đung đưa và nến; nhấn vào lò sưởi để thổi bùng ngọn lửa.
+- **Tuyết rơi đa lớp**: Tuyết rơi dày ngoài khung cửa sổ nhìn ra rừng thông đêm trăng và tuyết nhẹ nhàng bay khắp căn phòng (có nút chuyển *Nhẹ nhàng / Tuyết dày / Tắt*).
+- **Máy đĩa nhạc phát bản có lời gốc**: Phát bản có lời *"All I Want for Christmas Is You"* (Mariah Carey) đồng bộ với đĩa vinyl quay, cần kim tự động hạ xuống rãnh đĩa, nốt nhạc vàng bay lên và dòng lời bài hát hiển thị trực tiếp; có thể chuyển sang chế độ **Piano & Hộp nhạc**, bật/tắt tiếng đĩa than, mở khung **Video**, hoặc tải file MP3/WAV riêng.
 
 ## Chạy cục bộ
 

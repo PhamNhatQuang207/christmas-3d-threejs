@@ -41,12 +41,13 @@
 
       <div class="player-meta">
         <div class="player-top-row">
-          <span class="player-badge">33⅓ RPM</span>
+          <span class="player-badge">33⅓ RPM • VOCAL HI-FI</span>
           <div class="eq-bars" id="ui-eq-bars" aria-hidden="true">
             <span></span><span></span><span></span><span></span><span></span>
           </div>
         </div>
-        <div class="player-title" id="ui-track-title">All I Want for Christmas Is You</div>
+        <div class="player-title" id="ui-track-title">All I Want for Christmas Is You — Mariah Carey</div>
+        <div class="player-lyric" id="ui-lyric-line" hidden></div>
         <div class="player-controls">
           <button
             id="btn-play-pause"
@@ -65,8 +66,35 @@
 
           <label class="volume-wrap" title="Âm lượng">
             <span class="sr-only">Âm lượng</span>
-            <input id="volume-slider" type="range" min="0" max="1" step="0.02" value="0.72" />
+            <input id="volume-slider" type="range" min="0" max="1" step="0.02" value="0.78" />
           </label>
+
+          <button
+            id="btn-mode-vocal"
+            class="chip-btn active"
+            type="button"
+            title="Phát bản có lời Mariah Carey"
+          >
+            Có lời
+          </button>
+
+          <button
+            id="btn-mode-piano"
+            class="chip-btn"
+            type="button"
+            title="Phát phiên bản Piano & hộp nhạc"
+          >
+            Piano
+          </button>
+
+          <button
+            id="btn-toggle-video"
+            class="chip-btn"
+            type="button"
+            title="Hiện / ẩn khung video MV gốc"
+          >
+            Video
+          </button>
 
           <button
             id="btn-crackle"
@@ -94,6 +122,11 @@
         </div>
       </div>
     </section>
+
+    <!-- Official Vocal MV Drawer (preloaded cleanly, toggled via Video button) -->
+    <div id="yt-drawer" class="yt-drawer" aria-hidden="true">
+      <div id="yt-player-frame"></div>
+    </div>
 
     <!-- Bottom-right Camera Presets & Scene Toggles -->
     <nav class="controls-dock" aria-label="Góc nhìn và hiệu ứng">
