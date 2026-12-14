@@ -2,7 +2,7 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Giáng Sinh An Lành — 3D Christmas Scene</title>
     <link
       rel="icon"
@@ -23,10 +23,16 @@
         padding: 0;
         width: 100%;
         height: 100%;
+        height: 100dvh;
         overflow: hidden;
+        overscroll-behavior: none;
         background: #09121a;
         color: #f6efe4;
         font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+      }
+
+      [hidden] {
+        display: none !important;
       }
 
       body.is-loading .hud-element {
@@ -155,7 +161,10 @@
     <!-- Top-left editorial header -->
     <header class="hud-header hud-element">
       <h1 class="hud-title">Giáng Sinh An Lành</h1>
-      <p class="hud-hint">Kéo để xoay • Cuộn để phóng to • Nhấn vào đồ vật • Phím M ẩn/hiện phát nhạc</p>
+      <p class="hud-hint">
+        <span class="hint-desktop">Kéo để xoay • Cuộn để phóng to • Nhấn hộp quà để mở • Phím M ẩn nhạc</span>
+        <span class="hint-mobile">Vuốt để xoay • Chụm phóng to • Chạm hộp quà để mở</span>
+      </p>
     </header>
 
     <!-- Initial subtle floating vinyl prompt (vanishes once playback starts) -->
@@ -277,7 +286,8 @@
       title="Hiện trình phát nhạc (Phím M)"
     >
       <span class="restore-dot" aria-hidden="true"></span>
-      <span>Hiện phát nhạc (M)</span>
+      <span class="restore-label-desktop">Hiện phát nhạc (M)</span>
+      <span class="restore-label-mobile">Nhạc</span>
     </button>
 
     <!-- Official Vocal MV Drawer (preloaded cleanly, toggled via Video button) -->
@@ -288,6 +298,9 @@
     <!-- Bottom-right Camera Presets & Scene Toggles -->
     <nav class="controls-dock hud-element" aria-label="Góc nhìn và hiệu ứng">
       <div class="toggle-row">
+        <button id="btn-open-random-gift" class="pill-btn toggle" type="button" title="Mở ngẫu nhiên một hộp quà trong nhà">
+          🎁 Quà: <strong id="label-gift-count">0/36</strong>
+        </button>
         <button id="btn-tree-lights" class="pill-btn toggle" type="button">
           ✨ Đèn cây: <strong id="label-tree-lights">Ấm áp</strong>
         </button>
@@ -306,6 +319,56 @@
 
     <!-- Hover Tooltip for 3D Interactive Objects -->
     <div id="hover-tooltip" class="hover-tooltip" role="status" aria-live="polite" hidden></div>
+
+    <!-- Gift Reveal Modal (Cosmetic Gift + Bilingual Christmas Wish) -->
+    <div
+      id="gift-modal"
+      class="gift-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="gift-modal-title"
+      hidden
+    >
+      <div class="gift-modal-card" id="gift-modal-card">
+        <div class="gift-modal-top">
+          <span id="gift-modal-category" class="gift-category-pill">Quà tặng Giáng Sinh</span>
+          <button
+            id="btn-close-gift-modal"
+            class="gift-modal-close"
+            type="button"
+            aria-label="Đóng hộp quà"
+            title="Đóng (Esc)"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="gift-modal-artwork" class="gift-artwork-wrap" aria-hidden="true"></div>
+
+        <h2 id="gift-modal-title" class="gift-item-title"></h2>
+        <p id="gift-modal-subtitle" class="gift-item-subtitle"></p>
+        <p id="gift-modal-note" class="gift-item-note"></p>
+        <div id="gift-voucher-badge" class="gift-voucher-badge" hidden>
+          Mã ưu đãi: <strong id="gift-voucher-code"></strong>
+        </div>
+
+        <div class="gift-wish-card">
+          <blockquote id="gift-wish-en" class="gift-wish-en"></blockquote>
+          <div class="gift-wish-divider" aria-hidden="true"></div>
+          <p class="gift-wish-vi-wrap">
+            <span class="gift-lang-tag">Tiếng Việt</span>
+            <span id="gift-wish-vi" class="gift-wish-vi"></span>
+          </p>
+        </div>
+
+        <div class="gift-modal-actions">
+          <button id="btn-gift-continue" class="gift-btn-secondary" type="button">Tiếp tục khám phá</button>
+          <button id="btn-gift-next" class="gift-btn-primary" type="button">Mở ngẫu nhiên hộp khác</button>
+        </div>
+      </div>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

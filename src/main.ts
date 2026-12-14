@@ -9,11 +9,12 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createEnvironment } from './scene/environment';
 import { createChristmasTree, type TreeLightMode } from './scene/christmasTree';
 import { createSantaClaus } from './scene/santa';
-import { createGifts } from './scene/gifts';
+import { createGifts, type OpenedGiftResult } from './scene/gifts';
 import { createFireplace } from './scene/fireplace';
 import { createSnowfall, type SnowDensity } from './scene/snow';
 import { createRecordPlayer } from './scene/recordPlayer';
 import { ChristmasAudioEngine } from './audio/christmasAudio';
+import { renderCosmeticSvg } from './data/giftRewards';
 
 interface CameraPreset {
   pos: THREE.Vector3;
@@ -99,14 +100,52 @@ function init(): void {
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
 
-  // 3. OrbitControls
+  // 3. OrbitControls & Responsive Portrait Camera
+  const isCompactMobile = () => window.innerWidth <= 680;
+
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
   controls.minDistance = 2.0;
   controls.maxDistance = 13.5;
   controls.maxPolarAngle = Math.PI * 0.49;
-  controls.target.copy(CAMERA_PRESETS.overview.target);
+
+  const getAdjustedPreset = (key: string): CameraPreset => {
+    const preset = CAMERA_PRESETS[key] ?? CAMERA_PRESETS.overview;
+    if (camera.aspect >= 0.85) {
+      return { pos: preset.pos.clone(), target: preset.target.clone() };
+    }
+    const pullFactor = key === 'overview' ? 1.28 : 1.16;
+    const offset = preset.pos.clone().sub(preset.target).multiplyScalar(pullFactor);
+    return {
+      pos: preset.target.clone().add(offset),
+      target: preset.target.clone(),
+    };
+  };
+
+  const applyResponsiveCamera = () => {
+    const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+    camera.aspect = aspect;
+    camera.fov =
+      aspect >= 1.15
+        ? 45
+        : Math.min(
+            66,
+            THREE.MathUtils.radToDeg(
+              2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(22.5)) * Math.pow(1.15 / Math.max(aspect, 0.42), 0.56))
+            )
+          );
+    camera.updateProjectionMatrix();
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCompactMobile() ? 1.5 : 2));
+    controls.maxDistance = aspect < 0.85 ? 18 : 13.5;
+    controls.rotateSpeed = isCompactMobile() ? 0.78 : 1.0;
+  };
+
+  applyResponsiveCamera();
+  const initialOverview = getAdjustedPreset('overview');
+  camera.position.copy(initialOverview.pos);
+  controls.target.copy(initialOverview.target);
   controls.update();
 
   // 4. Build 3D Christmas World
@@ -173,6 +212,22 @@ function init(): void {
   const labelTreeLights = document.getElementById('label-tree-lights') as HTMLElement;
   const btnSnowMode = document.getElementById('btn-snow-mode') as HTMLButtonElement;
   const labelSnowMode = document.getElementById('label-snow-mode') as HTMLElement;
+  const btnOpenRandomGift = document.getElementById('btn-open-random-gift') as HTMLButtonElement;
+  const labelGiftCount = document.getElementById('label-gift-count') as HTMLElement;
+  const giftModal = document.getElementById('gift-modal') as HTMLDivElement;
+  const giftModalCard = document.getElementById('gift-modal-card') as HTMLDivElement;
+  const btnCloseGiftModal = document.getElementById('btn-close-gift-modal') as HTMLButtonElement;
+  const giftModalCategory = document.getElementById('gift-modal-category') as HTMLSpanElement;
+  const giftModalArtwork = document.getElementById('gift-modal-artwork') as HTMLDivElement;
+  const giftModalTitle = document.getElementById('gift-modal-title') as HTMLHeadingElement;
+  const giftModalSubtitle = document.getElementById('gift-modal-subtitle') as HTMLParagraphElement;
+  const giftModalNote = document.getElementById('gift-modal-note') as HTMLParagraphElement;
+  const giftVoucherBadge = document.getElementById('gift-voucher-badge') as HTMLDivElement;
+  const giftVoucherCode = document.getElementById('gift-voucher-code') as HTMLElement;
+  const giftWishEn = document.getElementById('gift-wish-en') as HTMLQuoteElement;
+  const giftWishVi = document.getElementById('gift-wish-vi') as HTMLSpanElement;
+  const btnGiftContinue = document.getElementById('btn-gift-continue') as HTMLButtonElement;
+  const btnGiftNext = document.getElementById('btn-gift-next') as HTMLButtonElement;
   const cameraButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-cam]'));
   const eqSpans = Array.from(document.querySelectorAll<HTMLSpanElement>('#ui-eq-bars span'));
   const tooltipEl = document.getElementById('hover-tooltip') as HTMLDivElement;
@@ -184,17 +239,31 @@ function init(): void {
     playerCard.classList.toggle('is-hidden', hidden);
     playerCard.setAttribute('aria-hidden', String(hidden));
     btnShowPlayer.hidden = !hidden;
-    if (hidden) {
+    if (isCompactMobile()) {
+      if (hidden && !audio.isPlaying) {
+        startCta.classList.remove('hidden');
+      } else {
+        startCta.classList.add('hidden');
+      }
+    } else if (hidden) {
       startCta.classList.add('hidden');
     } else if (!audio.isPlaying) {
       startCta.classList.remove('hidden');
     }
   };
 
+  if (isCompactMobile()) {
+    setPlayerHidden(true);
+  }
+
   btnHidePlayer.addEventListener('click', () => setPlayerHidden(true));
   btnShowPlayer.addEventListener('click', () => setPlayerHidden(false));
 
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !giftModal.hidden) {
+      closeGiftModal();
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -302,11 +371,76 @@ function init(): void {
     labelSnowMode.textContent = snowLabels[next];
   });
 
+  const updateGiftCounter = () => {
+    const opened = gifts.getOpenedCount();
+    const total = gifts.totalCount;
+    labelGiftCount.textContent = `${opened}/${total}`;
+    const hasRemaining = opened < total;
+    btnGiftNext.textContent = hasRemaining ? 'Mở ngẫu nhiên hộp khác' : 'Bọc lại tất cả quà';
+  };
+
+  const closeGiftModal = () => {
+    giftModal.hidden = true;
+  };
+
+  const showGiftModal = (result: OpenedGiftResult) => {
+    const { cosmetic, wish } = result.reward;
+    giftModalCategory.textContent = cosmetic.category;
+    giftModalArtwork.innerHTML = renderCosmeticSvg(cosmetic.iconType, cosmetic.accentColor);
+    giftModalTitle.textContent = cosmetic.name;
+    giftModalSubtitle.textContent = cosmetic.englishName;
+    giftModalNote.textContent = cosmetic.note;
+    giftVoucherBadge.hidden = !cosmetic.voucherCode;
+    giftVoucherCode.textContent = cosmetic.voucherCode ?? '';
+    giftWishEn.textContent = `“${wish.en}”`;
+    giftWishVi.textContent = wish.vi;
+    giftModalCard.style.setProperty('--gift-accent', cosmetic.accentColor);
+
+    updateGiftCounter();
+    giftModal.hidden = false;
+    giftModalCard.style.animation = 'none';
+    void giftModalCard.offsetWidth;
+    giftModalCard.style.animation = '';
+  };
+
+  updateGiftCounter();
+
+  btnCloseGiftModal.addEventListener('click', closeGiftModal);
+  btnGiftContinue.addEventListener('click', closeGiftModal);
+  giftModal.addEventListener('click', (e) => {
+    if (e.target === giftModal) {
+      closeGiftModal();
+    }
+  });
+
+  btnGiftNext.addEventListener('click', () => {
+    const next = gifts.openRandomUnopenedGift();
+    if (next) {
+      audio.playGiftOpenChime();
+      showGiftModal(next);
+    } else {
+      gifts.rewrapAllGifts();
+      updateGiftCounter();
+      closeGiftModal();
+    }
+  });
+
+  btnOpenRandomGift.addEventListener('click', () => {
+    const next = gifts.openRandomUnopenedGift();
+    if (next) {
+      audio.playGiftOpenChime();
+      showGiftModal(next);
+    } else {
+      gifts.rewrapAllGifts();
+      updateGiftCounter();
+    }
+  });
+
   const selectCameraPreset = (key: string) => {
-    const preset = CAMERA_PRESETS[key];
-    if (!preset) return;
-    camTransition.pos.copy(preset.pos);
-    camTransition.target.copy(preset.target);
+    if (!CAMERA_PRESETS[key]) return;
+    const adjusted = getAdjustedPreset(key);
+    camTransition.pos.copy(adjusted.pos);
+    camTransition.target.copy(adjusted.target);
     camTransition.active = true;
     cameraButtons.forEach((b) => b.classList.toggle('active', b.dataset.cam === key));
   };
@@ -326,6 +460,7 @@ function init(): void {
   interface InteractiveTarget {
     object: THREE.Object3D;
     label: string;
+    getLabel?: (hitObj: THREE.Object3D) => string;
     onClick: (hitObj: THREE.Object3D) => void;
   }
 
@@ -362,9 +497,17 @@ function init(): void {
     },
     {
       object: gifts.group,
-      label: 'Hộp quà Giáng Sinh — Nhấn để mở niềm vui',
+      label: 'Hộp quà Giáng Sinh — Nhấn để mở quà & lời chúc',
+      getLabel: (hitObj) =>
+        gifts.isGiftOpened(hitObj)
+          ? 'Hộp quà đã mở — Nhấn để xem lại món quà'
+          : 'Hộp quà Giáng Sinh — Nhấn để mở quà & lời chúc',
       onClick: (hitObj) => {
-        gifts.bounceGift(hitObj);
+        const result = gifts.openGift(hitObj);
+        if (result) {
+          audio.playGiftOpenChime();
+          showGiftModal(result);
+        }
       },
     },
   ];
@@ -399,15 +542,37 @@ function init(): void {
   let hoverCheckPending = false;
   let lastMoveX = 0;
   let lastMoveY = 0;
+  const activePointers = new Set<number>();
+  let hadMultiTouch = false;
 
   renderer.domElement.addEventListener('pointerdown', (e) => {
-    downX = e.clientX;
-    downY = e.clientY;
+    activePointers.add(e.pointerId);
+    if (activePointers.size > 1) {
+      hadMultiTouch = true;
+    } else {
+      downX = e.clientX;
+      downY = e.clientY;
+    }
+  });
+
+  renderer.domElement.addEventListener('pointercancel', (e) => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size === 0) {
+      hadMultiTouch = false;
+    }
   });
 
   renderer.domElement.addEventListener('pointerup', (e) => {
+    activePointers.delete(e.pointerId);
+    const wasMulti = hadMultiTouch;
+    if (activePointers.size === 0) {
+      hadMultiTouch = false;
+    }
+    if (wasMulti || activePointers.size > 0) return;
+
+    const maxMove = e.pointerType === 'touch' ? 14 : 6;
     const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
-    if (dist > 5) return; // Ignore orbit drag
+    if (dist > maxMove) return; // Ignore orbit drag
     const picked = pickInteractive(e.clientX, e.clientY);
     if (picked) {
       picked.target.onClick(picked.hitObj);
@@ -415,6 +580,10 @@ function init(): void {
   });
 
   renderer.domElement.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') {
+      tooltipEl.hidden = true;
+      return;
+    }
     lastMoveX = e.clientX;
     lastMoveY = e.clientY;
     if (!hoverCheckPending) {
@@ -424,7 +593,9 @@ function init(): void {
         const picked = pickInteractive(lastMoveX, lastMoveY);
         if (picked) {
           renderer.domElement.style.cursor = 'pointer';
-          tooltipEl.textContent = picked.target.label;
+          tooltipEl.textContent = picked.target.getLabel
+            ? picked.target.getLabel(picked.hitObj)
+            : picked.target.label;
           tooltipEl.style.left = `${Math.min(window.innerWidth - 260, lastMoveX)}px`;
           tooltipEl.style.top = `${Math.max(40, lastMoveY)}px`;
           tooltipEl.hidden = false;
@@ -440,15 +611,19 @@ function init(): void {
     tooltipEl.hidden = true;
   });
 
-  // 9. Resize Handler
-  window.addEventListener('resize', () => {
+  // 9. Resize & Orientation Handler
+  const handleViewportResize = () => {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    applyResponsiveCamera();
     renderer.setSize(w, h);
     composer.setSize(w, h);
     bloomPass.setSize(w, h);
+  };
+
+  window.addEventListener('resize', handleViewportResize);
+  window.addEventListener('orientationchange', () => {
+    window.setTimeout(handleViewportResize, 120);
   });
 
   // 10. Silky-Smooth 60fps Animation Loop

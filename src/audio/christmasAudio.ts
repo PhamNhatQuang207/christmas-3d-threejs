@@ -976,6 +976,18 @@ export class ChristmasAudioEngine {
     });
   }
 
+  public playGiftOpenChime(): void {
+    const ctx = this.ensureContext();
+    const now = ctx.currentTime;
+    const notes = [C5, E5, G5, B5, D5 + 12];
+    notes.forEach((midi, idx) => {
+      const t = now + idx * 0.055;
+      this.playCelesta(midi, t, 0.42, 0.44);
+    });
+    this.playSleighBellPulse(now + 0.04, 0.28);
+    this.playSleighBellPulse(now + 0.2, 0.24);
+  }
+
   public getMetrics(): AudioMetrics {
     if (!this.isPlayingState) {
       return { energy: 0, bass: 0, bars: [0.08, 0.08, 0.08, 0.08, 0.08] };
