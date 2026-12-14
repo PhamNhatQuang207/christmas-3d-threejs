@@ -10,6 +10,7 @@ import {
 
 export interface SantaRig {
   group: THREE.Group;
+  ready: Promise<void>;
   triggerHeartyLaugh: () => void;
   update: (elapsed: number, dt: number) => void;
 }
@@ -168,11 +169,19 @@ function createBrassLanternProp(): {
   return { lanternGroup, flameMesh, light };
 }
 
-export function createSantaClaus(position = new THREE.Vector3(-1.35, 0, 0.55)): SantaRig {
+export function createSantaClaus(
+  position = new THREE.Vector3(-1.35, 0, 0.55),
+  onProgress?: (ratio: number) => void
+): SantaRig {
   const group = new THREE.Group();
   group.name = 'SantaClaus';
   group.position.copy(position);
   group.rotation.y = 0.35;
+
+  let resolveReady!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    resolveReady = resolve;
+  });
 
   // Grounded companion props beside Santa
   const sackProp = createToySackProp();
@@ -260,10 +269,16 @@ export function createSantaClaus(position = new THREE.Vector3(-1.35, 0, 0.55)): 
           talkActions.push(mixer.clipAction(clip));
         }
       }
+      resolveReady();
     },
-    undefined,
+    (xhr) => {
+      if (onProgress && xhr.total > 0) {
+        onProgress(Math.min(1, xhr.loaded / xhr.total));
+      }
+    },
     (err) => {
       console.error('Failed to load Santa GLB model:', err);
+      resolveReady();
     }
   );
 
@@ -390,5 +405,5 @@ export function createSantaClaus(position = new THREE.Vector3(-1.35, 0, 0.55)): 
     }
   };
 
-  return { group, triggerHeartyLaugh, update };
+  return { group, ready, triggerHeartyLaugh, update };
 }

@@ -15,25 +15,167 @@
       href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
       rel="stylesheet"
     />
+    <!-- Critical inline styles so zero raw HTML / FOUC appears before JS & CSS finish -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #09121a;
+        color: #f6efe4;
+        font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+      }
+
+      body.is-loading .hud-element {
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+      }
+
+      .loading-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background:
+          radial-gradient(circle at 50% 42%, rgba(232, 132, 60, 0.14), transparent 55%),
+          radial-gradient(circle at 50% 50%, #10202e 0%, #070d14 78%);
+        transition: opacity 0.65s ease, visibility 0.65s ease;
+      }
+
+      .loading-screen.is-done {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .loading-card {
+        width: min(380px, 90vw);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 12px;
+        padding: 30px 26px;
+        border-radius: 22px;
+        background: rgba(13, 21, 30, 0.78);
+        border: 1px solid rgba(230, 194, 122, 0.28);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+        backdrop-filter: blur(16px);
+      }
+
+      .loading-crest {
+        width: 58px;
+        height: 58px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: rgba(230, 194, 122, 0.1);
+        border: 1px solid rgba(230, 194, 122, 0.35);
+        color: #e6c27a;
+        animation: crestSpin 9s linear infinite;
+      }
+
+      @keyframes crestSpin {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .loading-eyebrow {
+        font-size: 10px;
+        letter-spacing: 0.24em;
+        color: #e6c27a;
+        font-weight: 600;
+        margin-top: 2px;
+      }
+
+      .loading-title {
+        margin: 0;
+        font-family: 'Playfair Display', Georgia, serif;
+        font-size: 1.75rem;
+        font-weight: 700;
+        color: #f6efe4;
+      }
+
+      .loading-status {
+        margin: 0;
+        font-size: 12.5px;
+        color: rgba(246, 239, 228, 0.76);
+        min-height: 18px;
+      }
+
+      .loading-bar-track {
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        overflow: hidden;
+        margin-top: 4px;
+      }
+
+      .loading-bar-fill {
+        width: 8%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #b8252e, #e6c27a 75%, #fff2c6);
+        box-shadow: 0 0 12px rgba(230, 194, 122, 0.55);
+        transition: width 0.24s ease-out;
+      }
+
+      .loading-percent {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        color: #e6c27a;
+      }
+    </style>
   </head>
-  <body>
+  <body class="is-loading">
+    <!-- Festive Loading Screen -->
+    <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
+      <div class="loading-card">
+        <div class="loading-crest" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M12 2v20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07M2 12h20" stroke-linecap="round" />
+            <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div class="loading-eyebrow">WINTER HI-FI DIORAMA</div>
+        <h2 class="loading-title">Giáng Sinh An Lành</h2>
+        <p id="loading-status" class="loading-status">Đang chuẩn bị không gian 3D...</p>
+        <div class="loading-bar-track" aria-hidden="true">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+        <div id="loading-percent" class="loading-percent">8%</div>
+      </div>
+    </div>
+
     <canvas id="christmas-canvas" aria-label="Cảnh Giáng Sinh 3D tương tác"></canvas>
 
     <!-- Top-left editorial header -->
-    <header class="hud-header">
+    <header class="hud-header hud-element">
       <div class="hud-eyebrow">WINTER HI-FI DIORAMA</div>
       <h1 class="hud-title">Giáng Sinh An Lành</h1>
       <p class="hud-hint">Kéo để xoay • Cuộn để phóng to • Nhấn vào đồ vật • Phím M ẩn/hiện phát nhạc</p>
     </header>
 
     <!-- Initial subtle floating vinyl prompt (vanishes once playback starts) -->
-    <button id="start-music-cta" class="start-cta" type="button">
+    <button id="start-music-cta" class="start-cta hud-element" type="button">
       <span class="cta-disc" aria-hidden="true"></span>
       <span>Phát đĩa nhạc — <em>All I Want for Christmas Is You</em></span>
     </button>
 
     <!-- Bottom-left Vinyl Now-Playing Widget -->
-    <section id="player-card" class="player-card" aria-label="Trình phát đĩa nhạc Giáng Sinh">
+    <section id="player-card" class="player-card hud-element" aria-label="Trình phát đĩa nhạc Giáng Sinh">
       <div class="vinyl-thumb" id="ui-vinyl-disc" aria-hidden="true">
         <div class="vinyl-thumb-label"></div>
         <div class="vinyl-thumb-hole"></div>
@@ -139,7 +281,7 @@
     <!-- Compact pill to restore Music Player when hidden -->
     <button
       id="btn-show-player"
-      class="player-restore-btn"
+      class="player-restore-btn hud-element"
       type="button"
       hidden
       title="Hiện trình phát nhạc (Phím M)"
@@ -154,7 +296,7 @@
     </div>
 
     <!-- Bottom-right Camera Presets & Scene Toggles -->
-    <nav class="controls-dock" aria-label="Góc nhìn và hiệu ứng">
+    <nav class="controls-dock hud-element" aria-label="Góc nhìn và hiệu ứng">
       <div class="toggle-row">
         <button id="btn-tree-lights" class="pill-btn toggle" type="button">
           ✨ Đèn cây: <strong id="label-tree-lights">Ấm áp</strong>

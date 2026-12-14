@@ -47,6 +47,21 @@ function init(): void {
   const canvas = document.getElementById('christmas-canvas') as HTMLCanvasElement;
   if (!canvas) return;
 
+  const loadingScreen = document.getElementById('loading-screen');
+  const loadingBarFill = document.getElementById('loading-bar-fill');
+  const loadingPercent = document.getElementById('loading-percent');
+  const loadingStatus = document.getElementById('loading-status');
+
+  let currentProgress = 8;
+  const setLoadingProgress = (pct: number, statusText?: string) => {
+    currentProgress = Math.max(currentProgress, Math.min(100, Math.round(pct)));
+    if (loadingBarFill) loadingBarFill.style.width = `${currentProgress}%`;
+    if (loadingPercent) loadingPercent.textContent = `${currentProgress}%`;
+    if (statusText && loadingStatus) loadingStatus.textContent = statusText;
+  };
+
+  setLoadingProgress(15, 'Đang khởi tạo ánh sáng & tuyết rơi...');
+
   // 1. Scene, Camera & Renderer
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x09111a);
@@ -95,13 +110,20 @@ function init(): void {
   controls.update();
 
   // 4. Build 3D Christmas World
+  setLoadingProgress(24, 'Đang dựng căn phòng ấm & lò sưởi...');
   const environment = createEnvironment();
-  const christmasTree = createChristmasTree();
-  const santa = createSantaClaus();
-  const gifts = createGifts();
   const fireplace = createFireplace();
+  const gifts = createGifts();
   const snowfall = createSnowfall();
   const recordPlayer = createRecordPlayer();
+
+  setLoadingProgress(40, 'Đang trang trí cây thông Noel...');
+  const christmasTree = createChristmasTree();
+
+  setLoadingProgress(50, 'Đang đón ông già Noel...');
+  const santa = createSantaClaus(undefined, (ratio) => {
+    setLoadingProgress(50 + ratio * 44, 'Đang đón ông già Noel...');
+  });
 
   scene.add(
     environment.group,
@@ -476,6 +498,20 @@ function init(): void {
   };
 
   animate();
+
+  // Wait for Santa GLB + first rendered frames, then smoothly reveal the scene
+  void (async () => {
+    const timeout = new Promise<void>((r) => window.setTimeout(r, 8000));
+    await Promise.race([santa.ready, timeout]);
+    setLoadingProgress(100, 'Sẵn sàng đón Giáng Sinh!');
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+
+    document.body.classList.remove('is-loading');
+    if (loadingScreen) {
+      loadingScreen.classList.add('is-done');
+      window.setTimeout(() => loadingScreen.remove(), 750);
+    }
+  })();
 }
 
 init();

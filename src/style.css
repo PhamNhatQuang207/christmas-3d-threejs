@@ -48,6 +48,10 @@ body {
   display: none !important;
 }
 
+.hud-element {
+  transition: opacity 0.55s ease, transform 0.45s ease;
+}
+
 /* Top-left Header */
 .hud-header {
   position: fixed;
