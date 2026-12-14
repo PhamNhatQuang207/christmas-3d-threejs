@@ -130,6 +130,9 @@ function init(): void {
 
   // 7. DOM Controls & Sync
   const startCta = document.getElementById('start-music-cta') as HTMLButtonElement;
+  const playerCard = document.getElementById('player-card') as HTMLElement;
+  const btnHidePlayer = document.getElementById('btn-hide-player') as HTMLButtonElement;
+  const btnShowPlayer = document.getElementById('btn-show-player') as HTMLButtonElement;
   const btnPlayPause = document.getElementById('btn-play-pause') as HTMLButtonElement;
   const iconPlay = document.getElementById('icon-play') as unknown as SVGElement;
   const iconPause = document.getElementById('icon-pause') as unknown as SVGElement;
@@ -152,12 +155,39 @@ function init(): void {
   const eqSpans = Array.from(document.querySelectorAll<HTMLSpanElement>('#ui-eq-bars span'));
   const tooltipEl = document.getElementById('hover-tooltip') as HTMLDivElement;
 
+  let isPlayerHidden = false;
+
+  const setPlayerHidden = (hidden: boolean) => {
+    isPlayerHidden = hidden;
+    playerCard.classList.toggle('is-hidden', hidden);
+    playerCard.setAttribute('aria-hidden', String(hidden));
+    btnShowPlayer.hidden = !hidden;
+    if (hidden) {
+      startCta.classList.add('hidden');
+    } else if (!audio.isPlaying) {
+      startCta.classList.remove('hidden');
+    }
+  };
+
+  btnHidePlayer.addEventListener('click', () => setPlayerHidden(true));
+  btnShowPlayer.addEventListener('click', () => setPlayerHidden(false));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.key === 'm' || e.key === 'M') {
+      setPlayerHidden(!isPlayerHidden);
+    }
+  });
+
   const syncPlayerUI = () => {
     const playing = audio.isPlaying;
     const mode = audio.musicMode;
     iconPlay.toggleAttribute('hidden', playing);
     iconPause.toggleAttribute('hidden', !playing);
     uiVinylDisc.classList.toggle('spinning', playing);
+    btnShowPlayer.classList.toggle('is-playing', playing);
     if (playing) {
       startCta.classList.add('hidden');
     }

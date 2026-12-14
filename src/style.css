@@ -87,7 +87,7 @@ body {
 /* Floating Play Vinyl CTA */
 .start-cta {
   position: fixed;
-  bottom: 122px;
+  bottom: 156px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 15;
@@ -144,6 +144,78 @@ body {
   backdrop-filter: blur(14px);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   max-width: min(445px, calc(100vw - 44px));
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.player-card.is-hidden {
+  opacity: 0;
+  transform: translateY(18px);
+  pointer-events: none;
+}
+
+.player-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-hide-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted-snow);
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.16s ease;
+}
+
+.player-hide-btn:hover {
+  color: var(--champagne-gold);
+  border-color: var(--champagne-gold);
+  background: rgba(230, 194, 122, 0.16);
+}
+
+.player-restore-btn {
+  position: fixed;
+  bottom: 20px;
+  left: 22px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  backdrop-filter: blur(12px);
+  color: var(--parchment-snow);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+  transition: all 0.18s ease;
+}
+
+.player-restore-btn:hover {
+  border-color: var(--champagne-gold);
+  transform: translateY(-1px);
+}
+
+.restore-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(230, 194, 122, 0.45);
+}
+
+.player-restore-btn.is-playing .restore-dot {
+  background: #ffd370;
+  box-shadow: 0 0 10px rgba(255, 211, 112, 0.9);
 }
 
 .vinyl-thumb {
