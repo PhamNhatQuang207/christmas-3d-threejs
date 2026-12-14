@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Giáng Sinh An Lành — 3D Christmas Scene</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2309121a' stroke='%23e6c27a' stroke-width='3'/%3E%3Cpolygon points='32,10 14,48 50,48' fill='%23185834'/%3E%3Ccircle cx='32' cy='10' r='4' fill='%23ffdf80'/%3E%3Crect x='28' y='48' width='8' height='6' fill='%235a331d'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <canvas id="christmas-canvas" aria-label="Cảnh Giáng Sinh 3D tương tác"></canvas>
+
+    <!-- Top-left editorial header -->
+    <header class="hud-header">
+      <div class="hud-eyebrow">WINTER HI-FI DIORAMA</div>
+      <h1 class="hud-title">Giáng Sinh An Lành</h1>
+      <p class="hud-hint">Kéo để xoay • Cuộn để phóng to • Nhấn vào đồ vật để tương tác</p>
+    </header>
+
+    <!-- Initial subtle floating vinyl prompt (vanishes once playback starts) -->
+    <button id="start-music-cta" class="start-cta" type="button">
+      <span class="cta-disc" aria-hidden="true"></span>
+      <span>Phát đĩa nhạc — <em>All I Want for Christmas Is You</em></span>
+    </button>
+
+    <!-- Bottom-left Vinyl Now-Playing Widget -->
+    <section class="player-card" aria-label="Trình phát đĩa nhạc Giáng Sinh">
+      <div class="vinyl-thumb" id="ui-vinyl-disc" aria-hidden="true">
+        <div class="vinyl-thumb-label"></div>
+        <div class="vinyl-thumb-hole"></div>
+      </div>
+
+      <div class="player-meta">
+        <div class="player-top-row">
+          <span class="player-badge">33⅓ RPM</span>
+          <div class="eq-bars" id="ui-eq-bars" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+        <div class="player-title" id="ui-track-title">All I Want for Christmas Is You</div>
+        <div class="player-controls">
+          <button
+            id="btn-play-pause"
+            class="icon-btn primary"
+            type="button"
+            aria-label="Phát hoặc tạm dừng nhạc"
+            title="Phát / Tạm dừng"
+          >
+            <svg id="icon-play" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            <svg id="icon-pause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" hidden>
+              <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+            </svg>
+          </button>
+
+          <label class="volume-wrap" title="Âm lượng">
+            <span class="sr-only">Âm lượng</span>
+            <input id="volume-slider" type="range" min="0" max="1" step="0.02" value="0.72" />
+          </label>
+
+          <button
+            id="btn-crackle"
+            class="chip-btn active"
+            type="button"
+            title="Bật/tắt tiếng đĩa than ấm áp"
+          >
+            Đĩa than
+          </button>
+
+          <label class="chip-btn upload-label" title="Tải file nhạc MP3/WAV của bạn lên đĩa">
+            <span>+ MP3</span>
+            <input id="input-custom-audio" type="file" accept="audio/*" hidden />
+          </label>
+
+          <button
+            id="btn-reset-track"
+            class="chip-btn"
+            type="button"
+            hidden
+            title="Quay lại bản nhạc mặc định"
+          >
+            Mặc định
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom-right Camera Presets & Scene Toggles -->
+    <nav class="controls-dock" aria-label="Góc nhìn và hiệu ứng">
+      <div class="toggle-row">
+        <button id="btn-tree-lights" class="pill-btn toggle" type="button">
+          ✨ Đèn cây: <strong id="label-tree-lights">Ấm áp</strong>
+        </button>
+        <button id="btn-snow-mode" class="pill-btn toggle" type="button">
+          ❄️ Tuyết: <strong id="label-snow-mode">Nhẹ nhàng</strong>
+        </button>
+      </div>
+      <div class="camera-row" role="group" aria-label="Góc máy">
+        <button class="pill-btn active" data-cam="overview" type="button">Toàn cảnh</button>
+        <button class="pill-btn" data-cam="tree" type="button">Cây thông</button>
+        <button class="pill-btn" data-cam="santa" type="button">Ông già Noel</button>
+        <button class="pill-btn" data-cam="fireplace" type="button">Lò sưởi</button>
+        <button class="pill-btn" data-cam="turntable" type="button">Máy đĩa nhạc</button>
+      </div>
+    </nav>
+
+    <!-- Hover Tooltip for 3D Interactive Objects -->
+    <div id="hover-tooltip" class="hover-tooltip" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
